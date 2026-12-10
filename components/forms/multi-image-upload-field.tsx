@@ -1,12 +1,14 @@
 "use client";
 
 import { ImagePlus, Loader2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { CoverImage } from "@/components/common/cover-image";
+import { imageFilesFrom, PASTE_HINT_KEY, shouldHandlePaste } from "@/lib/images/clipboard";
 import { ImageError } from "@/lib/images/compress";
 import type { ImagePreset, StorageBucket } from "@/lib/images/constants";
 import { uploadImage } from "@/lib/storage/upload";
+import { cn } from "@/lib/utils";
 
 type Item = { path: string; url: string | null };
 
@@ -30,6 +32,8 @@ export function MultiImageUploadField({
   onBusyChange?: (busy: boolean) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [dragging, setDragging] = useState(false);
   const [items, setItems] = useState<Item[]>(initial);
   const [uploading, setUploading] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +42,7 @@ export function MultiImageUploadField({
     onBusyChange?.(uploading > 0);
   }, [uploading, onBusyChange]);
 
-  async function onFiles(files: FileList | null) {
+  async function onFiles(files: FileList | File[] | null) {
     if (!files?.length) return;
     setError(null);
     const room = max - items.length;
@@ -59,8 +63,37 @@ export function MultiImageUploadField({
     if (inputRef.current) inputRef.current.value = "";
   }
 
+  // 電腦版：Ctrl+V／⌘V 貼上、拖曳加入照片
+  const onPaste = useEffectEvent((e: ClipboardEvent) => {
+    if (!shouldHandlePaste(rootRef.current)) return;
+    const files = imageFilesFrom(e.clipboardData);
+    if (!files.length) return;
+    e.preventDefault();
+    void onFiles(files);
+  });
+  useEffect(() => {
+    const handler = (e: ClipboardEvent) => onPaste(e);
+    window.addEventListener("paste", handler);
+    return () => window.removeEventListener("paste", handler);
+  }, []);
+
   return (
-    <div className="space-y-2">
+    <div
+      ref={rootRef}
+      className={cn("space-y-2 rounded-xl transition-shadow", dragging && "ring-2 ring-primary ring-offset-4 ring-offset-card")}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragging(false);
+        void onFiles(imageFilesFrom(e.dataTransfer));
+      }}
+    >
       {items.map((it) => (
         <input key={it.path} type="hidden" name={name} value={it.path} />
       ))}
@@ -107,6 +140,7 @@ export function MultiImageUploadField({
       </ul>
       <p className="text-xs text-muted-foreground">
         {items.length} / {max} 張・上傳前會自動壓縮
+        <span className="hidden md:inline">・可拖曳或按 {PASTE_HINT_KEY} 貼上</span>
       </p>
       {error ? <p className="text-xs text-destructive">{error}</p> : null}
     </div>

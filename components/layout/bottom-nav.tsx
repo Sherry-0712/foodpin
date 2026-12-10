@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, Plus } from "lucide-react";
+import { LogOut, Menu, Plus } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -19,6 +19,7 @@ import {
   isNavActive,
   type NavItem,
 } from "@/lib/constants/nav";
+import { signOut } from "@/lib/actions/auth";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
@@ -58,7 +59,7 @@ function TabLink({
  * 手機版底部導覽列（md 以下顯示）
  * [首頁] [我的收藏] [＋新增] [美食地圖] [更多]
  */
-export function BottomNav({ workspaceId }: { workspaceId: string }) {
+export function BottomNav({ workspaceId, canSignOut = true }: { workspaceId: string; canSignOut?: boolean }) {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
   const moreActive = moreItems.some((i) => isNavActive(i, workspaceId, pathname));
@@ -101,7 +102,7 @@ export function BottomNav({ workspaceId }: { workspaceId: string }) {
               <SheetTitle>更多功能</SheetTitle>
               <SheetDescription className="sr-only">其他頁面導覽</SheetDescription>
             </SheetHeader>
-            <ul className="grid grid-cols-2 gap-2 px-4 pb-6">
+            <ul className="grid grid-cols-2 gap-2 px-4 pb-3">
               {moreItems.map((item) => {
                 const Icon = item.icon;
                 const active = isNavActive(item, workspaceId, pathname);
@@ -122,6 +123,17 @@ export function BottomNav({ workspaceId }: { workspaceId: string }) {
                 );
               })}
             </ul>
+            {canSignOut ? (
+              <form action={signOut} className="border-t px-4 pb-6 pt-3">
+                <button
+                  type="submit"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+                >
+                  <LogOut className="size-4" />
+                  登出
+                </button>
+              </form>
+            ) : null}
           </SheetContent>
         </Sheet>
       </div>

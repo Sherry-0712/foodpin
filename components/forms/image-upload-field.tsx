@@ -1,10 +1,11 @@
 "use client";
 
 import { ImagePlus, Loader2, RefreshCw, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { CoverImage } from "@/components/common/cover-image";
 import { Button } from "@/components/ui/button";
+import { imageFilesFrom, PASTE_HINT_KEY, shouldHandlePaste } from "@/lib/images/clipboard";
 import { ImageError } from "@/lib/images/compress";
 import type { ImagePreset, StorageBucket } from "@/lib/images/constants";
 import { uploadImage } from "@/lib/storage/upload";
@@ -41,6 +42,8 @@ export function ImageUploadField({
   onChange?: (path: string | null) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [dragging, setDragging] = useState(false);
   const [path, setPath] = useState<string | null>(initialPath ?? null);
   const [preview, setPreview] = useState<string | null>(initialUrl ?? null);
   const [uploading, setUploading] = useState(false);
@@ -70,6 +73,28 @@ export function ImageUploadField({
     }
   }
 
+  // 電腦版：Ctrl+V／⌘V 直接貼上剛截的圖或複製的圖片
+  const onPaste = useEffectEvent((e: ClipboardEvent) => {
+    if (disabled || uploading || !shouldHandlePaste(rootRef.current)) return;
+    const [file] = imageFilesFrom(e.clipboardData);
+    if (!file) return; // 剪貼簿是文字時不攔截，照常貼到輸入框
+    e.preventDefault();
+    void onFile(file);
+  });
+  useEffect(() => {
+    const handler = (e: ClipboardEvent) => onPaste(e);
+    window.addEventListener("paste", handler);
+    return () => window.removeEventListener("paste", handler);
+  }, []);
+
+  function onDrop(e: React.DragEvent) {
+    e.preventDefault();
+    setDragging(false);
+    if (disabled || uploading) return;
+    const [file] = imageFilesFrom(e.dataTransfer);
+    if (file) void onFile(file);
+  }
+
   function clear() {
     setPath(null);
     setPreview(null);
@@ -78,7 +103,7 @@ export function ImageUploadField({
   }
 
   return (
-    <div className="space-y-2">
+    <div ref={rootRef} className="space-y-2">
       <input type="hidden" name={name} value={path ?? ""} />
       <input
         ref={inputRef}
@@ -89,7 +114,19 @@ export function ImageUploadField({
         onChange={(e) => onFile(e.target.files?.[0])}
         disabled={disabled || uploading}
       />
-      <div className={cn("relative overflow-hidden rounded-xl border bg-muted", aspectClassName)}>
+      <div
+        className={cn(
+          "relative overflow-hidden rounded-xl border bg-muted transition-shadow",
+          dragging && "ring-2 ring-primary ring-offset-2 ring-offset-background",
+          aspectClassName,
+        )}
+        onDragOver={(e) => {
+          e.preventDefault();
+          if (!disabled && !uploading) setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={onDrop}
+      >
         {preview ? (
           <CoverImage src={preview} alt={label} className="size-full" />
         ) : (
@@ -100,7 +137,15 @@ export function ImageUploadField({
             className="flex size-full flex-col items-center justify-center gap-2 text-sm text-muted-foreground transition-colors hover:bg-accent/50 disabled:cursor-not-allowed"
           >
             <ImagePlus className="size-7" strokeWidth={1.5} />
-            {compact ? <span className="sr-only">新增{label}</span> : <>新增{label}<span className="text-xs">JPG、PNG、WebP，會自動壓縮</span></>}
+            {compact ? (
+              <span className="sr-only">新增{label}</span>
+            ) : (
+              <>
+                新增{label}
+                <span className="text-xs">JPG、PNG、WebP，會自動壓縮</span>
+                <span className="hidden text-xs md:inline">也可以直接拖曳，或按 {PASTE_HINT_KEY} 貼上截圖</span>
+              </>
+            )}
           </button>
         )}
         {uploading ? (

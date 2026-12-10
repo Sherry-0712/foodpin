@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Crosshair, Link2, MapPin, RotateCw } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, Crosshair, Link2, Loader2, MapPin, RotateCw, Wand2 } from "lucide-react";
 import { useActionState, useMemo, useRef, useState, useTransition } from "react";
 
 import { FieldError, FormMessage } from "@/components/forms/form-message";
@@ -27,10 +27,12 @@ import {
 } from "@/lib/constants/restaurant";
 import type { DuplicateCandidate, RestaurantDetail, TagRef } from "@/lib/data/restaurants";
 import { STORAGE_BUCKETS, storagePaths } from "@/lib/images/constants";
-import { parseSourceUrl, SOURCE_KIND_LABEL } from "@/lib/source-links";
+import { parseSourceUrl, SOURCE_KIND_LABEL, youtubeThumbnailUrl } from "@/lib/source-links";
+import { lookupPlaceDetails, type PlaceDetails } from "@/lib/actions/places";
+import { PASTE_HINT_KEY } from "@/lib/images/clipboard";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
-import { extractCoordsFromGoogleMapsUrl } from "@/lib/validation/restaurant";
+import { extractCoordsFromGoogleMapsUrl, isGoogleMapsShortLink, parseCoordPair } from "@/lib/validation/restaurant";
 
 import { DuplicateNotice } from "./duplicate-notice";
 
@@ -98,6 +100,8 @@ export function RestaurantForm({
   const [status, setStatus] = useState<string>(restaurant?.status ?? "want_to_visit");
   const [selectedTags, setSelectedTags] = useState<string[]>(restaurant?.tags.map((t) => t.id) ?? []);
   const [locating, setLocating] = useState(false);
+  const [hasUploadedCover, setHasUploadedCover] = useState(Boolean(restaurant?.coverImagePath));
+  const [lookingUp, startLookup] = useTransition();
   const [geoMessage, setGeoMessage] = useState<string | null>(null);
 
   const fe = state?.fieldErrors;
@@ -163,6 +167,72 @@ export function RestaurantForm({
     }
   }
 
+  /** 讀寫非受控欄位（地址、捷運站等）：只填入空白欄位，不覆蓋使用者輸入的內容 */
+  function fillIfEmpty(name: string, value: string | number | null | undefined): boolean {
+    if (value === null || value === undefined || value === "") return false;
+    const el = formRef.current?.elements.namedItem(name);
+    if (!(el instanceof HTMLInputElement) || el.value.trim()) return false;
+    el.value = String(value);
+    return true;
+  }
+
+  /** 把查到的地點資訊填入表單，回傳實際填入的項目 */
+  function applyPlaceDetails(d: PlaceDetails, coordsWereEmpty: boolean): string[] {
+    const filled: string[] = [];
+    if (d.coords && coordsWereEmpty) {
+      setLat(String(d.coords.lat));
+      setLng(String(d.coords.lng));
+      filled.push("座標");
+    }
+    if (d.city && !city) {
+      setCity(d.city);
+      filled.push("縣市");
+      if (d.district && !district) {
+        setDistrict(d.district);
+        filled.push("行政區");
+      }
+    } else if (d.district && !district && (!d.city || d.city === city)) {
+      setDistrict(d.district);
+      filled.push("行政區");
+    }
+    if (fillIfEmpty("address", d.address)) filled.push("地址");
+    if (d.station && fillIfEmpty("nearestMrtStation", d.station)) {
+      filled.push(`最近捷運站（${d.station}${d.walkingMinutes ? `，步行約 ${d.walkingMinutes} 分鐘` : ""}）`);
+      fillIfEmpty("mrtLine", d.line);
+      fillIfEmpty("walkingMinutes", d.walkingMinutes);
+    }
+    return filled;
+  }
+
+  /** 依 Google Maps 連結或座標，查詢並自動填入地址與最近捷運站 */
+  function runPlaceLookup(input: { mapsUrl?: string; lat?: number; lng?: number }) {
+    const coordsWereEmpty = !lat.trim() && !lng.trim();
+    setGeoMessage(null);
+    startLookup(async () => {
+      try {
+        const d = await lookupPlaceDetails(input);
+        if (!d.coords) {
+          setGeoMessage(
+            input.mapsUrl
+              ? "這個連結無法取得座標，可以在 Google Maps 按右鍵複製座標後貼到「緯度」"
+              : "請先填入座標",
+          );
+          return;
+        }
+        const filled = applyPlaceDetails(d, coordsWereEmpty);
+        const notes: string[] = [];
+        if (!d.station) notes.push("附近 1.5 公里內沒有捷運站");
+        if (!d.address && !d.city) notes.push("查不到地址");
+        setGeoMessage(
+          [filled.length ? `已自動填入：${filled.join("、")}` : "欄位都已經有內容，沒有覆蓋", ...notes].join("；") +
+            "。內容由 OpenStreetMap 推算，請再確認一下。",
+        );
+      } catch {
+        setGeoMessage("暫時無法查詢地點資訊，請稍後再試或手動填寫");
+      }
+    });
+  }
+
   function fillCurrentLocation() {
     setGeoMessage(null);
     if (!navigator.geolocation) {
@@ -172,10 +242,12 @@ export function RestaurantForm({
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setLat(pos.coords.latitude.toFixed(6));
-        setLng(pos.coords.longitude.toFixed(6));
+        const latitude = Number(pos.coords.latitude.toFixed(6));
+        const longitude = Number(pos.coords.longitude.toFixed(6));
+        setLat(String(latitude));
+        setLng(String(longitude));
         setLocating(false);
-        setGeoMessage("已填入目前位置（請確認你人在餐廳）");
+        runPlaceLookup({ lat: latitude, lng: longitude });
       },
       () => {
         setLocating(false);
@@ -187,13 +259,30 @@ export function RestaurantForm({
 
   function onMapsUrlChange(value: string) {
     setMapsUrl(value);
-    const coords = extractCoordsFromGoogleMapsUrl(value);
-    if (coords && !lat && !lng) {
-      setLat(String(coords.lat));
-      setLng(String(coords.lng));
-      setGeoMessage("已從 Google Maps 網址取得座標");
+    const trimmed = value.trim();
+    // 完整網址（含座標）或手機分享的短網址：交給伺服器查出座標、地址與最近捷運站
+    if (extractCoordsFromGoogleMapsUrl(trimmed) || isGoogleMapsShortLink(trimmed)) {
+      runPlaceLookup({ mapsUrl: trimmed });
     }
   }
+
+  /** 把「25.0330, 121.5436」整串貼到緯度或經度欄位時，自動拆開 */
+  function onCoordPaste(e: React.ClipboardEvent<HTMLInputElement>) {
+    const pair = parseCoordPair(e.clipboardData.getData("text"));
+    if (!pair) return;
+    e.preventDefault();
+    setLat(String(pair.lat));
+    setLng(String(pair.lng));
+    setGeoMessage("已填入座標，可以按「依座標填入地址與捷運站」");
+  }
+
+  const latNum = Number(lat);
+  const lngNum = Number(lng);
+  const hasValidCoords =
+    lat.trim() !== "" && lng.trim() !== "" && Number.isFinite(latNum) && Number.isFinite(lngNum) &&
+    Math.abs(latNum) <= 90 && Math.abs(lngNum) <= 180;
+
+  const youtubeThumb = youtubeThumbnailUrl(sourceParsed?.url);
 
   const show = (i: number) => isEdit || step === i;
   const cancelHref = restaurant
@@ -206,13 +295,20 @@ export function RestaurantForm({
       action={formAction}
       className="space-y-6"
       noValidate
+      onSubmit={(e) => {
+        // 新增模式：只有在最後一步才能送出（避免任何情況下提早儲存）
+        if (!isEdit && step < 3) e.preventDefault();
+      }}
       onKeyDown={(e) => {
-        // 新增模式：在前面步驟按 Enter 時改為「下一步」，避免提早送出
         const target = e.target as HTMLElement;
-        if (!isEdit && step < 3 && e.key === "Enter" && target.tagName === "INPUT") {
-          e.preventDefault();
-          goNext();
-        }
+        if (isEdit || step >= 3 || e.key !== "Enter" || target.tagName !== "INPUT") return;
+        // 中文／日文輸入法選字時按的 Enter 只是確認文字，不能當成「下一步」
+        // （Safari 會以 keyCode 229 表示輸入法事件）
+        if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+        e.preventDefault();
+        // 名稱這一步還可以上傳照片，按 Enter 不自動前進
+        if (step === 1) return;
+        goNext();
       }}
     >
       <input type="hidden" name="workspaceId" value={workspaceId} />
@@ -291,7 +387,20 @@ export function RestaurantForm({
         {sourceUrl.trim() && !sourceParsed ? (
           <p className="text-xs text-destructive">目前支援 IG Reels、IG 貼文與 YouTube Shorts 的連結</p>
         ) : sourceParsed ? (
-          <p className="text-xs text-[#3f6b5f]">✓ 已辨識為 {SOURCE_KIND_LABEL[sourceParsed.kind]}</p>
+          <div className="space-y-2">
+            <p className="text-xs text-[#3f6b5f]">✓ 已辨識為 {SOURCE_KIND_LABEL[sourceParsed.kind]}</p>
+            {sourceParsed.platform === "instagram" ? (
+              <p className="flex items-start gap-2 rounded-lg bg-accent/60 px-3 py-2 text-xs text-accent-foreground">
+                <Camera className="mt-0.5 size-3.5 shrink-0" />
+                <span>
+                  Instagram 無法自動取得影片畫面。想要封面照片的話，可以先在 IG 暫停在喜歡的畫面並截圖，下一步再上傳
+                  <span className="hidden md:inline">（電腦版可直接按 {PASTE_HINT_KEY} 貼上截圖）</span>。
+                </span>
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">沒有上傳照片時，會自動使用 YouTube 影片縮圖當封面。</p>
+            )}
+          </div>
         ) : null}
       </section>
 
@@ -325,9 +434,17 @@ export function RestaurantForm({
             bucket={STORAGE_BUCKETS.media}
             prefix={storagePaths.restaurantCover(workspaceId)}
             initialPath={restaurant?.coverImagePath}
-            initialUrl={coverUrl}
+            initialUrl={restaurant?.coverImagePath ? coverUrl : null}
             label="餐廳照片"
+            onChange={(path) => setHasUploadedCover(Boolean(path))}
           />
+          {youtubeThumb && !hasUploadedCover ? (
+            <div className="flex items-center gap-3 rounded-lg bg-muted/60 p-2 text-xs text-muted-foreground">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={youtubeThumb} alt="YouTube 縮圖" className="h-12 w-16 rounded object-cover" />
+              沒有上傳照片時，會使用這張 YouTube 縮圖當封面
+            </div>
+          ) : null}
           <FieldError errors={fe?.coverImagePath} />
         </div>
       </section>
@@ -391,7 +508,7 @@ export function RestaurantForm({
             label="Google Maps 網址"
             htmlFor="googleMapsUrl"
             errors={fe?.googleMapsUrl}
-            hint="貼上 Google Maps 分享連結，會盡量自動帶入座標（短網址無法解析）"
+            hint="貼上 Google Maps 的分享連結或網址，會自動帶入座標、地址與最近捷運站"
           >
             <Input
               id="googleMapsUrl"
@@ -405,10 +522,10 @@ export function RestaurantForm({
           </Field>
           <div className="grid grid-cols-2 gap-4">
             <Field label="緯度" htmlFor="latitude" errors={fe?.latitude}>
-              <Input id="latitude" name="latitude" inputMode="decimal" value={lat} onChange={(e) => setLat(e.target.value)} placeholder="25.0330" />
+              <Input id="latitude" name="latitude" inputMode="decimal" value={lat} onChange={(e) => setLat(e.target.value)} onPaste={onCoordPaste} placeholder="25.0330" />
             </Field>
             <Field label="經度" htmlFor="longitude" errors={fe?.longitude}>
-              <Input id="longitude" name="longitude" inputMode="decimal" value={lng} onChange={(e) => setLng(e.target.value)} placeholder="121.5654" />
+              <Input id="longitude" name="longitude" inputMode="decimal" value={lng} onChange={(e) => setLng(e.target.value)} onPaste={onCoordPaste} placeholder="121.5654" />
             </Field>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -421,9 +538,33 @@ export function RestaurantForm({
                 清除座標
               </Button>
             ) : null}
-            {geoMessage ? <span className="text-xs text-muted-foreground">{geoMessage}</span> : null}
+            {hasValidCoords ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={lookingUp}
+                onClick={() => runPlaceLookup({ lat: latNum, lng: lngNum })}
+              >
+                <Wand2 />
+                依座標填入地址與捷運站
+              </Button>
+            ) : null}
           </div>
-          <p className="text-xs text-muted-foreground">有座標的餐廳才會出現在美食地圖上；沒有座標也可以先收藏，之後再補。</p>
+          <div aria-live="polite">
+            {lookingUp ? (
+              <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                <Loader2 className="size-3 animate-spin" />
+                正在查詢座標、地址與最近捷運站…
+              </span>
+            ) : geoMessage ? (
+              <p className="text-xs text-muted-foreground">{geoMessage}</p>
+            ) : null}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            有座標的餐廳才會出現在美食地圖上；沒有座標也可以先收藏，之後再補。
+            小技巧：在 Google Maps 對著地點按右鍵，點選最上方的座標即可複製，再整串貼到「緯度」。
+          </p>
         </fieldset>
 
         <fieldset className="space-y-4">

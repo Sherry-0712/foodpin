@@ -36,7 +36,7 @@ export function AppShell({
           </div>
         </main>
       </div>
-      <BottomNav workspaceId={workspace.id} />
+      <BottomNav workspaceId={workspace.id} canSignOut={!user.isPreview} />
     </div>
   );
 }
