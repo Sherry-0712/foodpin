@@ -30,7 +30,7 @@ import { mapConfig } from "@/lib/maps/config";
 import { getValidLatLng } from "@/lib/maps/navigation";
 import { STATUS_MARKER_COLOR } from "@/lib/constants/restaurant";
 import { routes } from "@/lib/routes";
-import { sourceLabel } from "@/lib/source-links";
+import { sourceLabel, youtubeThumbnailUrl } from "@/lib/source-links";
 import { signPath } from "@/lib/storage/server";
 import { isValidWorkspaceId } from "@/lib/workspace/shell";
 import { requireWorkspace } from "@/lib/workspace/page-context";
@@ -50,7 +50,7 @@ export default async function RestaurantDetailPage({
   ]);
   if (!r) notFound();
 
-  const coverUrl = await signPath(STORAGE_BUCKETS.media, r.coverImagePath);
+  const coverUrl = (await signPath(STORAGE_BUCKETS.media, r.coverImagePath)) ?? youtubeThumbnailUrl(r.sourceUrl);
   const coords = getValidLatLng(r);
   const nav = mapConfig.navigation;
   const directionsUrl = nav.directionsUrl(r);
@@ -65,7 +65,7 @@ export default async function RestaurantDetailPage({
       icon: TrainFront,
       label: "捷運",
       value: r.nearestMrtStation
-        ? [r.nearestMrtStation + "站", r.mrtLine, r.walkingMinutes !== null ? `步行 ${r.walkingMinutes} 分鐘` : null]
+        ? [r.nearestMrtStation.endsWith("站") ? r.nearestMrtStation : `${r.nearestMrtStation}站`, r.mrtLine, r.walkingMinutes !== null ? `步行 ${r.walkingMinutes} 分鐘` : null]
             .filter(Boolean)
             .join("・")
         : null,

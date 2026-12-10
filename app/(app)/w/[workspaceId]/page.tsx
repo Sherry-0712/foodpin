@@ -32,6 +32,7 @@ import { getWorkspaceMembers } from "@/lib/data/workspaces";
 import { formatDateTime, formatRegion } from "@/lib/format";
 import { STORAGE_BUCKETS } from "@/lib/images/constants";
 import { routes } from "@/lib/routes";
+import { resolveCoverUrl } from "@/lib/source-links";
 import { signPaths } from "@/lib/storage/server";
 import { requireWorkspace } from "@/lib/workspace/page-context";
 
@@ -162,7 +163,7 @@ export default async function DashboardPage({ params }: PageProps<"/w/[workspace
                 {recent.map((r) => (
                   <li key={r.id}>
                     <Link href={detailHref(r.id)} className="flex items-center gap-3 rounded-xl p-2 hover:bg-accent/40">
-                      <CoverImage src={covers.get(r.coverImagePath ?? "")} alt={r.name} className="size-14 shrink-0 rounded-lg" iconClassName="size-5" />
+                      <CoverImage src={resolveCoverUrl(r.coverImagePath, r.sourceUrl, covers)} alt={r.name} className="size-14 shrink-0 rounded-lg" iconClassName="size-5" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-medium">{r.name}</p>
                         <p className="truncate text-xs text-muted-foreground">

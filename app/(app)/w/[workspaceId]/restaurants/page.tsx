@@ -15,6 +15,7 @@ import { getWorkspaceMembers } from "@/lib/data/workspaces";
 import { STORAGE_BUCKETS } from "@/lib/images/constants";
 import { activeFilterCount, filtersToSearchParams, parseFilters, parseView } from "@/lib/restaurants/filters";
 import { routes } from "@/lib/routes";
+import { resolveCoverUrl } from "@/lib/source-links";
 import { signPaths } from "@/lib/storage/server";
 import { requireWorkspace } from "@/lib/workspace/page-context";
 
@@ -108,14 +109,14 @@ export default async function RestaurantsPage({ params, searchParams }: PageProp
           ) : view === "list" ? (
             <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
               {items.map((r) => (
-                <RestaurantRow key={r.id} restaurant={r} href={detailHref(r.id)} coverUrl={covers.get(r.coverImagePath ?? "")} />
+                <RestaurantRow key={r.id} restaurant={r} href={detailHref(r.id)} coverUrl={resolveCoverUrl(r.coverImagePath, r.sourceUrl, covers)} />
               ))}
             </ul>
           ) : (
             <ul className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3">
               {items.map((r) => (
                 <li key={r.id}>
-                  <RestaurantCard restaurant={r} href={detailHref(r.id)} coverUrl={covers.get(r.coverImagePath ?? "")} />
+                  <RestaurantCard restaurant={r} href={detailHref(r.id)} coverUrl={resolveCoverUrl(r.coverImagePath, r.sourceUrl, covers)} />
                 </li>
               ))}
             </ul>

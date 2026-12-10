@@ -16,7 +16,7 @@ import { mapConfig } from "@/lib/maps/config";
 import { getValidLatLng } from "@/lib/maps/navigation";
 import { filtersToSearchParams, parseFilters } from "@/lib/restaurants/filters";
 import { routes } from "@/lib/routes";
-import { sourceLabel } from "@/lib/source-links";
+import { resolveCoverUrl, sourceLabel } from "@/lib/source-links";
 import { signPaths } from "@/lib/storage/server";
 import { requireWorkspace } from "@/lib/workspace/page-context";
 
@@ -59,7 +59,7 @@ export default async function MapPage({ params, searchParams }: PageProps<"/w/[w
       status: r.status,
       subtitle: [formatRegion(r.city, r.district), r.cuisineType].filter(Boolean).join("・"),
       budget: formatBudget(r.budgetMin, r.budgetMax),
-      coverUrl: covers.get(r.coverImagePath ?? "") ?? null,
+      coverUrl: resolveCoverUrl(r.coverImagePath, r.sourceUrl, covers),
       sourceUrl: r.sourceUrl,
       sourceLabel: sourceLabel(r.sourceUrl),
       directionsUrl: mapConfig.navigation.directionsUrl(r),

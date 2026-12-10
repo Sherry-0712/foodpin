@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, KeyRound, UserRound } from "lucide-react";
+import { ArrowLeft, KeyRound, LogOut, UserRound } from "lucide-react";
 import { redirect } from "next/navigation";
 
 import { ProfileForm } from "@/components/auth/profile-form";
@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { InstantImageField } from "@/components/forms/instant-image-field";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { signOut } from "@/lib/actions/auth";
 import { setAvatar } from "@/lib/actions/images";
 import { getCurrentUser } from "@/lib/data/session";
 import { STORAGE_BUCKETS, storagePaths } from "@/lib/images/constants";
@@ -81,6 +82,12 @@ export default async function AccountPage() {
             </Button>
           </CardContent>
         </Card>
+        <form action={signOut}>
+          <Button type="submit" variant="outline" className="w-full">
+            <LogOut />
+            登出
+          </Button>
+        </form>
       </main>
     </div>
   );
