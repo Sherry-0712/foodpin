@@ -1,0 +1,34 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+
+import { PageHeader } from "@/components/common/page-header";
+import { RestaurantForm } from "@/components/restaurants/restaurant-form";
+import { getRestaurant, getWorkspaceTags } from "@/lib/data/restaurants";
+import { STORAGE_BUCKETS } from "@/lib/images/constants";
+import { signPath } from "@/lib/storage/server";
+import { isValidWorkspaceId } from "@/lib/workspace/shell";
+import { requireWorkspace } from "@/lib/workspace/page-context";
+
+export const metadata: Metadata = { title: "編輯餐廳" };
+
+export default async function EditRestaurantPage({
+  params,
+}: PageProps<"/w/[workspaceId]/restaurants/[restaurantId]/edit">) {
+  const { workspaceId, restaurantId } = await params;
+  const ctx = await requireWorkspace(workspaceId);
+  if (ctx.preview || !isValidWorkspaceId(restaurantId)) notFound();
+
+  const [restaurant, tags] = await Promise.all([
+    getRestaurant(workspaceId, restaurantId),
+    getWorkspaceTags(workspaceId),
+  ]);
+  if (!restaurant) notFound();
+  const coverUrl = await signPath(STORAGE_BUCKETS.media, restaurant.coverImagePath);
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-6">
+      <PageHeader title="編輯餐廳" description={restaurant.name} />
+      <RestaurantForm workspaceId={workspaceId} tags={tags} restaurant={restaurant} coverUrl={coverUrl} />
+    </div>
+  );
+}

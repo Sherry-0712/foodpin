@@ -1,0 +1,162 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/noto-sans-tc";
+
+/*
+ * FoodPin 主題：莫蘭迪色系
+ * - 底色：米白 / 暖灰
+ * - 主色：霧藍綠（primary）
+ * - 點綴：燕麥黃橘（accent）
+ * 收藏狀態色另外定義為 --status-*，供 Badge 與地圖 Marker 共用。
+ */
+:root {
+  --radius: 0.875rem;
+
+  --background: #f7f4ee;
+  --foreground: #3a3632;
+
+  --card: #fffdf9;
+  --card-foreground: #3a3632;
+  --popover: #fffdf9;
+  --popover-foreground: #3a3632;
+
+  --primary: #5b8a86;
+  --primary-foreground: #fbfaf7;
+
+  --secondary: #ece7df;
+  --secondary-foreground: #4a453f;
+
+  --muted: #eee9e1;
+  --muted-foreground: #847c72;
+
+  --accent: #f3e6cf;
+  --accent-foreground: #6e5130;
+
+  --destructive: #b5574b;
+  --destructive-foreground: #fbfaf7;
+
+  --border: #e3ddd3;
+  --input: #ddd6ca;
+  --ring: #8fb0ab;
+
+  /* 收藏狀態 */
+  --status-want: #d4a35a; /* 想吃：燕麥橘 */
+  --status-visited: #6f9a8d; /* 吃過：鼠尾草綠 */
+  --status-revisit: #c47d5e; /* 想再訪：陶土橘 */
+  --status-rejected: #a39d94; /* 不考慮：暖灰 */
+
+  --sidebar: #f1ede6;
+  --sidebar-foreground: #3a3632;
+  --sidebar-border: #e3ddd3;
+  --sidebar-active: #e3ece9;
+}
+
+@theme inline {
+  --font-sans: "Noto Sans TC Variable", "PingFang TC", "Microsoft JhengHei",
+    system-ui, sans-serif;
+
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-status-want: var(--status-want);
+  --color-status-visited: var(--status-visited);
+  --color-status-revisit: var(--status-revisit);
+  --color-status-rejected: var(--status-rejected);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-active: var(--sidebar-active);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+}
+
+/* 手機底部導覽列的安全區域 */
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* ── 地圖 ─────────────────────────────────────────── */
+/* 讓 OpenStreetMap 圖磚的顏色柔和一點，配合莫蘭迪色系 */
+.fp-map .leaflet-tile-pane {
+  filter: saturate(0.72) sepia(0.08) brightness(1.03);
+}
+.fp-map .leaflet-container {
+  font-family: inherit;
+  background: var(--muted);
+}
+.fp-map .leaflet-control-attribution {
+  font-size: 10px;
+  background: rgb(255 253 249 / 0.85);
+}
+.fp-marker-wrapper {
+  background: none;
+  border: none;
+}
+.fp-marker {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: var(--marker-color);
+  border: 2px solid #fffdf9;
+  box-shadow: 0 2px 6px rgb(58 54 50 / 0.35);
+  transition: transform 0.15s ease;
+}
+.fp-marker-dot {
+  width: 34%;
+  height: 34%;
+  border-radius: 9999px;
+  background: #fffdf9;
+}
+.fp-marker.is-selected {
+  border-width: 3px;
+  box-shadow: 0 4px 12px rgb(58 54 50 / 0.45);
+}
+.fp-popup .leaflet-popup-content-wrapper {
+  border-radius: 14px;
+  padding: 0;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgb(58 54 50 / 0.18);
+}
+.fp-popup .leaflet-popup-content {
+  margin: 0;
+  width: 240px !important;
+  font-size: 13px;
+  line-height: 1.5;
+}
