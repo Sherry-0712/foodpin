@@ -74,3 +74,29 @@ describe("extractCoordsFromGoogleMapsUrl", () => {
     expect(extractCoordsFromGoogleMapsUrl("https://maps.app.goo.gl/abc")).toBeNull();
   });
 });
+
+import { isGoogleMapsShortLink, parseCoordPair } from "@/lib/validation/restaurant";
+
+describe("parseCoordPair", () => {
+  it.each([
+    ["25.0330, 121.5436", { lat: 25.033, lng: 121.5436 }],
+    ["25.0330,121.5436", { lat: 25.033, lng: 121.5436 }],
+    [" 22.6273，120.3014 ", { lat: 22.6273, lng: 120.3014 }],
+    ["(24.1439, 120.6623)", { lat: 24.1439, lng: 120.6623 }],
+    ["25.03 121.54", { lat: 25.03, lng: 121.54 }],
+  ])("%s", (text, expected) => {
+    expect(parseCoordPair(text)).toEqual(expected);
+  });
+  it.each(["25.03", "abc", "95, 121", "25.03, 200", "25.03, 121.5, 3"])("無效：%s", (text) => {
+    expect(parseCoordPair(text)).toBeNull();
+  });
+});
+
+describe("isGoogleMapsShortLink", () => {
+  it("辨識手機分享的短網址", () => {
+    expect(isGoogleMapsShortLink("https://maps.app.goo.gl/AbCd123")).toBe(true);
+    expect(isGoogleMapsShortLink("https://goo.gl/maps/AbCd123")).toBe(true);
+    expect(isGoogleMapsShortLink("https://www.google.com/maps/@25,121,17z")).toBe(false);
+    expect(isGoogleMapsShortLink("https://evil.com/maps.app.goo.gl/x")).toBe(false);
+  });
+});

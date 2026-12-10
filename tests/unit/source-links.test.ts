@@ -42,3 +42,24 @@ describe("sourceLabel", () => {
     expect(sourceLabel(null)).toBeNull();
   });
 });
+
+import { resolveCoverUrl, youtubeThumbnailUrl } from "@/lib/source-links";
+
+describe("youtubeThumbnailUrl / resolveCoverUrl", () => {
+  it("YouTube 連結產生縮圖網址", () => {
+    expect(youtubeThumbnailUrl("https://youtube.com/shorts/AbCdEf12345?si=x")).toBe("https://i.ytimg.com/vi/AbCdEf12345/hqdefault.jpg");
+    expect(youtubeThumbnailUrl("https://youtu.be/AbCdEf12345")).toBe("https://i.ytimg.com/vi/AbCdEf12345/hqdefault.jpg");
+  });
+  it("Instagram 沒有縮圖", () => {
+    expect(youtubeThumbnailUrl("https://www.instagram.com/reel/ABC/")).toBeNull();
+    expect(youtubeThumbnailUrl(null)).toBeNull();
+  });
+  it("自己上傳的照片優先", () => {
+    const signed = new Map([["ws/restaurants/a.webp", "https://signed/a"]]);
+    expect(resolveCoverUrl("ws/restaurants/a.webp", "https://youtu.be/AbCdEf12345", signed)).toBe("https://signed/a");
+    expect(resolveCoverUrl(null, "https://youtu.be/AbCdEf12345", signed)).toBe("https://i.ytimg.com/vi/AbCdEf12345/hqdefault.jpg");
+    // 簽發失敗（例如檔案已刪除）時退回 YouTube 縮圖
+    expect(resolveCoverUrl("ws/restaurants/missing.webp", "https://youtu.be/AbCdEf12345", signed)).toBe("https://i.ytimg.com/vi/AbCdEf12345/hqdefault.jpg");
+    expect(resolveCoverUrl(null, null, signed)).toBeNull();
+  });
+});
