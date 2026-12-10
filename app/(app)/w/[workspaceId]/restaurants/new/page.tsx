@@ -7,6 +7,9 @@ import { RestaurantForm } from "@/components/restaurants/restaurant-form";
 import { getWorkspaceTags } from "@/lib/data/restaurants";
 import { requireWorkspace } from "@/lib/workspace/page-context";
 
+/** 表單會呼叫地址與捷運站查詢（外部免費服務可能較慢），放寬伺服器執行時間上限 */
+export const maxDuration = 30;
+
 export const metadata: Metadata = { title: "新增餐廳" };
 
 export default async function NewRestaurantPage({ params }: PageProps<"/w/[workspaceId]/restaurants/new">) {

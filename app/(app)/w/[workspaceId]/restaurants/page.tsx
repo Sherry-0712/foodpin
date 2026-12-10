@@ -6,12 +6,11 @@ import { EmptyState } from "@/components/common/empty-state";
 import { NoticeToast } from "@/components/common/notice-toast";
 import { PageHeader } from "@/components/common/page-header";
 import { RealtimeRefresh } from "@/components/common/realtime-refresh";
-import { RestaurantCard } from "@/components/restaurants/restaurant-card";
 import { RestaurantFilters } from "@/components/restaurants/restaurant-filters";
-import { RestaurantRow } from "@/components/restaurants/restaurant-row";
+import { SelectableRestaurantList } from "@/components/restaurants/selectable-restaurant-list";
 import { Button } from "@/components/ui/button";
 import { getFilterOptions, getWorkspaceTags, listRestaurants, RESTAURANT_LIST_LIMIT } from "@/lib/data/restaurants";
-import { getWorkspaceMembers } from "@/lib/data/workspaces";
+import { getMyWorkspaces, getWorkspaceMembers } from "@/lib/data/workspaces";
 import { STORAGE_BUCKETS } from "@/lib/images/constants";
 import { activeFilterCount, filtersToSearchParams, parseFilters, parseView } from "@/lib/restaurants/filters";
 import { routes } from "@/lib/routes";
@@ -46,16 +45,16 @@ export default async function RestaurantsPage({ params, searchParams }: PageProp
 
   const filters = parseFilters(sp);
   const view = parseView(sp);
-  const [{ items, truncated }, options, tags, members] = await Promise.all([
+  const [{ items, truncated }, options, tags, members, myWorkspaces] = await Promise.all([
     listRestaurants(workspaceId, filters),
     getFilterOptions(workspaceId),
     getWorkspaceTags(workspaceId),
     getWorkspaceMembers(workspaceId),
+    getMyWorkspaces(),
   ]);
   const covers = await signPaths(STORAGE_BUCKETS.media, items.map((r) => r.coverImagePath));
   const isFiltered = Boolean(filters.q) || activeFilterCount(filters) > 0;
   const total = options.cities.length || items.length || isFiltered ? null : 0;
-  const detailHref = (id: string) => `${routes.restaurants(workspaceId)}/${id}`;
   const { sort: _sort, ...filterOnly } = filters;
   void _sort;
   const mapQuery = filtersToSearchParams(filterOnly).toString();
@@ -106,20 +105,15 @@ export default async function RestaurantsPage({ params, searchParams }: PageProp
 
           {items.length === 0 ? (
             <EmptyState icon={SearchX} title="沒有符合條件的餐廳" description="試試其他關鍵字，或清除部分篩選條件。" />
-          ) : view === "list" ? (
-            <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
-              {items.map((r) => (
-                <RestaurantRow key={r.id} restaurant={r} href={detailHref(r.id)} coverUrl={resolveCoverUrl(r.coverImagePath, r.sourceUrl, covers)} />
-              ))}
-            </ul>
           ) : (
-            <ul className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3">
-              {items.map((r) => (
-                <li key={r.id}>
-                  <RestaurantCard restaurant={r} href={detailHref(r.id)} coverUrl={resolveCoverUrl(r.coverImagePath, r.sourceUrl, covers)} />
-                </li>
-              ))}
-            </ul>
+            <SelectableRestaurantList
+              items={items}
+              coverUrls={Object.fromEntries(items.map((r) => [r.id, resolveCoverUrl(r.coverImagePath, r.sourceUrl, covers)]))}
+              view={view}
+              workspaceId={workspaceId}
+              detailBase={routes.restaurants(workspaceId)}
+              targets={myWorkspaces.filter((w) => w.id !== workspaceId).map((w) => ({ id: w.id, name: w.name }))}
+            />
           )}
           {truncated ? (
             <p className="text-center text-xs text-muted-foreground">只顯示前 {RESTAURANT_LIST_LIMIT} 間，請用搜尋或篩選縮小範圍。</p>

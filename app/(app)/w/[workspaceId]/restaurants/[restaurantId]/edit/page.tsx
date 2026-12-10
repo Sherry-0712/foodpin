@@ -9,6 +9,9 @@ import { signPath } from "@/lib/storage/server";
 import { isValidWorkspaceId } from "@/lib/workspace/shell";
 import { requireWorkspace } from "@/lib/workspace/page-context";
 
+/** 表單會呼叫地址與捷運站查詢（外部免費服務可能較慢），放寬伺服器執行時間上限 */
+export const maxDuration = 30;
+
 export const metadata: Metadata = { title: "編輯餐廳" };
 
 export default async function EditRestaurantPage({

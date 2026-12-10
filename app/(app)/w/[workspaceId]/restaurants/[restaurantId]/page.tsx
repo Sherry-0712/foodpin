@@ -18,12 +18,14 @@ import { CoverImage } from "@/components/common/cover-image";
 import { RestaurantMap } from "@/components/map/restaurant-map";
 import { NoticeToast } from "@/components/common/notice-toast";
 import { RealtimeRefresh } from "@/components/common/realtime-refresh";
+import { CopyRestaurantButton } from "@/components/restaurants/copy-dialog";
 import { DeleteRestaurantButton, StatusSelect } from "@/components/restaurants/restaurant-actions";
 import { Button } from "@/components/ui/button";
 import { RestaurantVisits } from "@/components/visits/restaurant-visits";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getRestaurant } from "@/lib/data/restaurants";
 import { getRestaurantVisits } from "@/lib/data/visits";
+import { getMyWorkspaces } from "@/lib/data/workspaces";
 import { formatBudget, formatDate, formatRegion } from "@/lib/format";
 import { STORAGE_BUCKETS } from "@/lib/images/constants";
 import { mapConfig } from "@/lib/maps/config";
@@ -44,9 +46,10 @@ export default async function RestaurantDetailPage({
   const ctx = await requireWorkspace(workspaceId);
   if (ctx.preview || !isValidWorkspaceId(restaurantId)) notFound();
 
-  const [r, visits] = await Promise.all([
+  const [r, visits, myWorkspaces] = await Promise.all([
     getRestaurant(workspaceId, restaurantId),
     getRestaurantVisits(workspaceId, restaurantId),
+    getMyWorkspaces(),
   ]);
   if (!r) notFound();
 
@@ -87,6 +90,12 @@ export default async function RestaurantDetailPage({
           </Link>
         </Button>
         <div className="flex gap-1">
+          <CopyRestaurantButton
+            sourceWorkspaceId={workspaceId}
+            restaurantId={r.id}
+            name={r.name}
+            targets={myWorkspaces.filter((w) => w.id !== workspaceId).map((w) => ({ id: w.id, name: w.name }))}
+          />
           {canDelete ? <DeleteRestaurantButton workspaceId={workspaceId} restaurantId={r.id} name={r.name} /> : null}
           <Button asChild variant="outline">
             <Link href={editHref}>
