@@ -4,26 +4,36 @@ import { siteUrl } from "@/lib/env";
 
 import {
   estimateWalkingMinutes,
+  linesForStation,
   parseNominatimAddress,
-  pickLine,
   pickNearestStation,
+  type OverpassElement,
   type ReverseAddress,
 } from "./parse";
 
 /**
- * 依座標查詢地址與最近捷運站（使用 OpenStreetMap 的免費服務，不需要 API Key）。
- *   - Nominatim 使用規範：每秒最多 1 次、需提供可辨識的 User-Agent
- *   - Overpass：公共服務，適合少量查詢
- * 只在使用者按下或貼上連結時查詢一次，朋友間使用的量遠低於限制。
+ * 依座標查詢地址與最近捷運站（OpenStreetMap 的免費服務，不需要 API Key）。
+ *   - Nominatim：每秒最多 1 次、需提供可辨識的 User-Agent
+ *   - Overpass：公共服務；主要伺服器忙碌時改用備援伺服器
  */
 const USER_AGENT = `FoodPin/1.0 (+${siteUrl})`;
 const NOMINATIM = "https://nominatim.openstreetmap.org/reverse";
-const OVERPASS = "https://overpass-api.de/api/interpreter";
+const OVERPASS_SERVERS = [
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
+];
 
 /** 搜尋捷運站的範圍（公尺）：超過約 20 分鐘步行就不算「最近捷運站」 */
 const STATION_RADIUS = 1500;
 
-export async function reverseGeocode(lat: number, lng: number): Promise<ReverseAddress | null> {
+export type LookupFailure = "timeout" | "unavailable";
+export type LookupResult<T> = { ok: true; data: T } | { ok: false; reason: LookupFailure };
+
+function failureOf(e: unknown): LookupFailure {
+  return e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError") ? "timeout" : "unavailable";
+}
+
+export async function reverseGeocode(lat: number, lng: number): Promise<LookupResult<ReverseAddress>> {
   const url = new URL(NOMINATIM);
   url.search = new URLSearchParams({
     format: "jsonv2",
@@ -35,75 +45,80 @@ export async function reverseGeocode(lat: number, lng: number): Promise<ReverseA
   }).toString();
   try {
     const res = await fetch(url, {
-      headers: { "user-agent": USER_AGENT, accept: "application/json" },
-      signal: AbortSignal.timeout(6000),
-      cache: "no-store",
-    });
-    if (!res.ok) return null;
-    const json = (await res.json()) as { address?: Record<string, string> };
-    return parseNominatimAddress(json.address);
-  } catch {
-    return null;
-  }
-}
-
-async function overpass<T>(query: string): Promise<T | null> {
-  try {
-    const res = await fetch(OVERPASS, {
-      method: "POST",
-      headers: { "user-agent": USER_AGENT, "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ data: query }).toString(),
+      headers: { "user-agent": USER_AGENT, referer: siteUrl, accept: "application/json" },
       signal: AbortSignal.timeout(8000),
       cache: "no-store",
     });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
-  } catch {
-    return null;
+    if (!res.ok) {
+      console.warn(`[places] Nominatim HTTP ${res.status}`);
+      return { ok: false, reason: "unavailable" };
+    }
+    const json = (await res.json()) as { address?: Record<string, string> };
+    return { ok: true, data: parseNominatimAddress(json.address) };
+  } catch (e) {
+    console.warn(`[places] Nominatim 失敗：${e instanceof Error ? e.message : e}`);
+    return { ok: false, reason: failureOf(e) };
   }
 }
 
-type OverpassResult = {
-  elements: {
-    type: string;
-    id: number;
-    lat?: number;
-    lon?: number;
-    center?: { lat: number; lon: number };
-    tags?: Record<string, string>;
-  }[];
-};
+/** 依序嘗試各個 Overpass 伺服器 */
+async function overpass(query: string): Promise<LookupResult<OverpassElement[]>> {
+  let last: LookupFailure = "unavailable";
+  for (const server of OVERPASS_SERVERS) {
+    try {
+      const res = await fetch(server, {
+        method: "POST",
+        headers: { "user-agent": USER_AGENT, "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ data: query }).toString(),
+        signal: AbortSignal.timeout(9000),
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        console.warn(`[places] Overpass ${server} HTTP ${res.status}`);
+        last = "unavailable";
+        continue;
+      }
+      const json = (await res.json()) as { elements?: OverpassElement[] };
+      return { ok: true, data: json.elements ?? [] };
+    } catch (e) {
+      console.warn(`[places] Overpass ${server} 失敗：${e instanceof Error ? e.message : e}`);
+      last = failureOf(e);
+    }
+  }
+  return { ok: false, reason: last };
+}
 
 export type NearestStation = { name: string; line: string | null; walkingMinutes: number; distance: number };
 
-export async function findNearestStation(lat: number, lng: number): Promise<NearestStation | null> {
+/**
+ * 一次查詢取得：附近的捷運／輕軌站（含座標）、站旁的停靠點、以及經過這些停靠點的路線。
+ * 「out body」才會包含節點座標與路線成員。
+ */
+export async function findNearestStation(lat: number, lng: number): Promise<LookupResult<NearestStation | null>> {
   const around = `around:${STATION_RADIUS},${lat},${lng}`;
-  const stations = await overpass<OverpassResult>(`[out:json][timeout:10];
+  const result = await overpass(`[out:json][timeout:15];
 (
   node(${around})[railway=station][station~"^(subway|light_rail|monorail)$"];
   node(${around})[railway=station][subway=yes];
   node(${around})[railway=station][light_rail=yes];
   node(${around})[railway=tram_stop];
-);
-out tags;`);
-  if (!stations) return null;
+)->.st;
+.st out body;
+node(around.st:250)[public_transport=stop_position]->.sp;
+.sp out skel;
+(rel(bn.st)[type=route][route~"^(subway|light_rail|tram|monorail)$"];rel(bn.sp)[type=route][route~"^(subway|light_rail|tram|monorail)$"];);
+out body;`);
+  if (!result.ok) return result;
 
-  const nearest = pickNearestStation(stations.elements, { lat, lng });
-  if (!nearest) return null;
-
-  // 查這個站所屬的路線（捷運／輕軌優先，避開台鐵、高鐵）
-  const routes = await overpass<OverpassResult>(`[out:json][timeout:10];
-(
-  node(around:250,${nearest.lat},${nearest.lng})[public_transport=stop_position];
-  node(around:250,${nearest.lat},${nearest.lng})[railway~"^(station|stop|tram_stop)$"];
-)->.n;
-rel(bn.n)[type=route][route~"^(subway|light_rail|tram|monorail)$"];
-out tags;`);
-
+  const nearest = pickNearestStation(result.data, { lat, lng });
+  if (!nearest) return { ok: true, data: null };
   return {
-    name: nearest.name,
-    line: routes ? pickLine(routes.elements) : null,
-    walkingMinutes: estimateWalkingMinutes(nearest.distance),
-    distance: Math.round(nearest.distance),
+    ok: true,
+    data: {
+      name: nearest.name,
+      line: linesForStation(result.data, nearest),
+      walkingMinutes: estimateWalkingMinutes(nearest.distance),
+      distance: Math.round(nearest.distance),
+    },
   };
 }

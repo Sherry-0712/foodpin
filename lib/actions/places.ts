@@ -1,34 +1,21 @@
 "use server";
 
 import { resolveGoogleMapsLink } from "@/lib/maps/resolve-link";
-import { placeNameFromGoogleMapsUrl } from "@/lib/places/parse";
-import { findNearestStation, reverseGeocode } from "@/lib/places/lookup";
+import { findNearestStation, reverseGeocode, type LookupResult, type NearestStation } from "@/lib/places/lookup";
+import { placeNameFromGoogleMapsUrl, type ReverseAddress } from "@/lib/places/parse";
 import { createClient } from "@/lib/supabase/server";
-import { extractCoordsFromGoogleMapsUrl } from "@/lib/validation/restaurant";
+import { extractCoordsFromGoogleMapsUrl, isGoogleMapsShortLink } from "@/lib/validation/restaurant";
 
-export type PlaceDetails = {
-  coords: { lat: number; lng: number } | null;
-  placeName: string | null;
-  city: string | null;
-  district: string | null;
-  address: string | null;
-  station: string | null;
-  line: string | null;
-  walkingMinutes: number | null;
-  stationDistance: number | null;
-};
+/**
+ * 表單用的地點查詢（只開放給登入的使用者，避免被當成公開的免費查詢服務）。
+ * 分成三個動作，讓前端可以同時查地址與捷運站，任一個慢或失敗都不影響另一個。
+ */
 
-const EMPTY: PlaceDetails = {
-  coords: null,
-  placeName: null,
-  city: null,
-  district: null,
-  address: null,
-  station: null,
-  line: null,
-  walkingMinutes: null,
-  stationDistance: null,
-};
+async function isSignedIn(): Promise<boolean> {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  return Boolean(data?.claims?.sub);
+}
 
 function validCoords(lat: unknown, lng: unknown): { lat: number; lng: number } | null {
   if (typeof lat !== "number" || typeof lng !== "number") return null;
@@ -36,46 +23,39 @@ function validCoords(lat: unknown, lng: unknown): { lat: number; lng: number } |
   return { lat, lng };
 }
 
-/**
- * 表單用：從 Google Maps 連結（含手機分享短網址）或座標，查出地址與最近捷運站。
- * 只開放給登入的使用者，避免被當成免費的公開查詢服務。
- */
-export async function lookupPlaceDetails(input: {
-  mapsUrl?: string;
-  lat?: number;
-  lng?: number;
-}): Promise<PlaceDetails> {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  if (!data?.claims?.sub) return EMPTY;
+export type ResolvedLink =
+  | { ok: true; coords: { lat: number; lng: number } | null; placeName: string | null }
+  | { ok: false; reason: "invalid" | "unavailable" | "unauthenticated" };
 
-  let coords = validCoords(input.lat, input.lng);
-  let placeName: string | null = null;
+/** Google Maps 連結 → 座標（短網址會先在伺服器展開） */
+export async function resolveMapsLinkAction(url: string): Promise<ResolvedLink> {
+  if (typeof url !== "string" || !url.trim() || url.length > 1000) return { ok: false, reason: "invalid" };
+  if (!(await isSignedIn())) return { ok: false, reason: "unauthenticated" };
+  const trimmed = url.trim();
+  const direct = extractCoordsFromGoogleMapsUrl(trimmed);
+  if (direct) return { ok: true, coords: direct, placeName: placeNameFromGoogleMapsUrl(trimmed) };
+  if (!isGoogleMapsShortLink(trimmed)) return { ok: false, reason: "invalid" };
+  const resolved = await resolveGoogleMapsLink(trimmed);
+  if (!resolved) return { ok: false, reason: "unavailable" };
+  return { ok: true, coords: resolved.coords, placeName: placeNameFromGoogleMapsUrl(resolved.url) };
+}
 
-  if (typeof input.mapsUrl === "string" && input.mapsUrl.length <= 1000 && input.mapsUrl.trim()) {
-    const direct = extractCoordsFromGoogleMapsUrl(input.mapsUrl);
-    const resolved = direct ? { url: input.mapsUrl, coords: direct } : await resolveGoogleMapsLink(input.mapsUrl);
-    if (resolved) {
-      coords = resolved.coords ?? coords;
-      placeName = placeNameFromGoogleMapsUrl(resolved.url);
-    }
-  }
-  if (!coords) return { ...EMPTY, placeName };
+export async function lookupAddressAction(
+  lat: number,
+  lng: number,
+): Promise<LookupResult<ReverseAddress> | { ok: false; reason: "unauthenticated" | "invalid" }> {
+  const coords = validCoords(lat, lng);
+  if (!coords) return { ok: false, reason: "invalid" };
+  if (!(await isSignedIn())) return { ok: false, reason: "unauthenticated" };
+  return reverseGeocode(coords.lat, coords.lng);
+}
 
-  const [addr, station] = await Promise.all([
-    reverseGeocode(coords.lat, coords.lng),
-    findNearestStation(coords.lat, coords.lng),
-  ]);
-
-  return {
-    coords,
-    placeName,
-    city: addr?.city ?? null,
-    district: addr?.district ?? null,
-    address: addr?.address ?? null,
-    station: station?.name ?? null,
-    line: station?.line ?? null,
-    walkingMinutes: station?.walkingMinutes ?? null,
-    stationDistance: station?.distance ?? null,
-  };
+export async function lookupStationAction(
+  lat: number,
+  lng: number,
+): Promise<LookupResult<NearestStation | null> | { ok: false; reason: "unauthenticated" | "invalid" }> {
+  const coords = validCoords(lat, lng);
+  if (!coords) return { ok: false, reason: "invalid" };
+  if (!(await isSignedIn())) return { ok: false, reason: "unauthenticated" };
+  return findNearestStation(coords.lat, coords.lng);
 }

@@ -28,16 +28,24 @@ export function parseNominatimAddress(address: NominatimAddress | undefined | nu
   return { city, district, address: addr };
 }
 
-export type StationCandidate = { name: string; lat: number; lng: number; distance: number };
+export type StationCandidate = { id: number; name: string; lat: number; lng: number; distance: number };
 
-type OverpassElement = {
+export type OverpassElement = {
   type: string;
   id: number;
   lat?: number;
   lon?: number;
   center?: { lat: number; lon: number };
   tags?: Record<string, string>;
+  members?: { type: string; ref: number; role?: string }[];
 };
+
+const STATION_TAG = (t: Record<string, string> | undefined) =>
+  Boolean(
+    t &&
+      ((t.railway === "station" && (/^(subway|light_rail|monorail)$/.test(t.station ?? "") || t.subway === "yes" || t.light_rail === "yes")) ||
+        t.railway === "tram_stop"),
+  );
 
 /** 兩點間的直線距離（公尺） */
 export function distanceMeters(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
@@ -65,15 +73,36 @@ export function pickNearestStation(
 ): StationCandidate | null {
   let best: StationCandidate | null = null;
   for (const el of elements) {
+    if (el.type !== "node" || !STATION_TAG(el.tags)) continue;
     const lat = el.lat ?? el.center?.lat;
     const lng = el.lon ?? el.center?.lon;
     if (lat === undefined || lng === undefined) continue;
     const name = cleanStationName(el.tags);
     if (!name) continue;
     const distance = distanceMeters(origin, { lat, lng });
-    if (!best || distance < best.distance) best = { name, lat, lng, distance };
+    if (!best || distance < best.distance) best = { id: el.id, name, lat, lng, distance };
   }
   return best;
+}
+
+/**
+ * 找出某個站所屬的路線：
+ * 路線（relation）的成員通常是站旁的「停靠點」（stop_position），
+ * 因此取站點 250 公尺內的停靠點，再找包含這些停靠點（或站點本身）的路線。
+ */
+export function linesForStation(elements: OverpassElement[], station: StationCandidate): string | null {
+  const nearbyStops = new Set<number>([station.id]);
+  for (const el of elements) {
+    if (el.type !== "node" || el.lat === undefined || el.lon === undefined || STATION_TAG(el.tags)) continue;
+    if (distanceMeters(station, { lat: el.lat, lng: el.lon }) <= 250) nearbyStops.add(el.id);
+  }
+  const routes = elements.filter(
+    (el) =>
+      el.type === "relation" &&
+      /^(subway|light_rail|tram|monorail)$/.test(el.tags?.route ?? "") &&
+      el.members?.some((m) => m.type === "node" && nearbyStops.has(m.ref)),
+  );
+  return pickLine(routes);
 }
 
 /** 從路線（route relation）名稱取出簡短的路線名，例如「臺北捷運板南線：頂埔 → 南港展覽館」→「板南線」 */

@@ -123,7 +123,12 @@ export function readRestaurantForm(formData: FormData) {
  * 支援 .../@25.03,121.56,17z 與 ?q=25.03,121.56 格式。
  */
 export function extractCoordsFromGoogleMapsUrl(url: string): { lat: number; lng: number } | null {
-  const patterns = [/@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/, /[?&](?:q|query|ll|destination)=(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/, /!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/];
+  // 優先順序：!3d!4d（店家的實際位置）→ ?q=（指定地點）→ @（地圖畫面中心，可能偏移）
+  const patterns = [
+    /!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/,
+    /[?&](?:q|query|ll|destination)=(-?\d{1,2}\.\d+)(?:,|%2C)\s*(-?\d{1,3}\.\d+)/i,
+    /@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/,
+  ];
   for (const re of patterns) {
     const m = url.match(re);
     if (m) {
