@@ -13,10 +13,12 @@ export function RestaurantRow({
   restaurant: r,
   href,
   coverUrl,
+  as: Tag = "li",
 }: {
   restaurant: RestaurantListItem;
   href: string;
   coverUrl?: string | null;
+  as?: "li" | "div";
 }) {
   const details = [
     formatRegion(r.city, r.district),
@@ -26,7 +28,7 @@ export function RestaurantRow({
     r.nearestMrtStation ? `捷運${r.nearestMrtStation}` : null,
   ].filter(Boolean);
   return (
-    <li className="relative flex items-center gap-3 px-3 py-3 transition-colors hover:bg-accent/40 sm:px-4">
+    <Tag className="relative flex items-center gap-3 px-3 py-3 transition-colors hover:bg-accent/40 sm:px-4">
       <CoverImage src={coverUrl} alt={r.name} className="size-14 shrink-0 rounded-lg sm:size-16" iconClassName="size-5" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
@@ -57,6 +59,6 @@ export function RestaurantRow({
           <Clapperboard className="size-4" />
         </a>
       ) : null}
-    </li>
+    </Tag>
   );
 }

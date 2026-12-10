@@ -28,7 +28,7 @@ import {
 import type { DuplicateCandidate, RestaurantDetail, TagRef } from "@/lib/data/restaurants";
 import { STORAGE_BUCKETS, storagePaths } from "@/lib/images/constants";
 import { parseSourceUrl, SOURCE_KIND_LABEL, youtubeThumbnailUrl } from "@/lib/source-links";
-import { lookupPlaceDetails, type PlaceDetails } from "@/lib/actions/places";
+import { lookupAddressAction, lookupStationAction, resolveMapsLinkAction } from "@/lib/actions/places";
 import { PASTE_HINT_KEY } from "@/lib/images/clipboard";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
@@ -176,60 +176,60 @@ export function RestaurantForm({
     return true;
   }
 
-  /** 把查到的地點資訊填入表單，回傳實際填入的項目 */
-  function applyPlaceDetails(d: PlaceDetails, coordsWereEmpty: boolean): string[] {
-    const filled: string[] = [];
-    if (d.coords && coordsWereEmpty) {
-      setLat(String(d.coords.lat));
-      setLng(String(d.coords.lng));
-      filled.push("座標");
-    }
-    if (d.city && !city) {
-      setCity(d.city);
-      filled.push("縣市");
-      if (d.district && !district) {
-        setDistrict(d.district);
-        filled.push("行政區");
-      }
-    } else if (d.district && !district && (!d.city || d.city === city)) {
-      setDistrict(d.district);
-      filled.push("行政區");
-    }
-    if (fillIfEmpty("address", d.address)) filled.push("地址");
-    if (d.station && fillIfEmpty("nearestMrtStation", d.station)) {
-      filled.push(`最近捷運站（${d.station}${d.walkingMinutes ? `，步行約 ${d.walkingMinutes} 分鐘` : ""}）`);
-      fillIfEmpty("mrtLine", d.line);
-      fillIfEmpty("walkingMinutes", d.walkingMinutes);
-    }
-    return filled;
-  }
+  const FAIL_TEXT: Record<string, string> = {
+    timeout: "服務回應太慢",
+    unavailable: "服務暫時無法使用",
+    unauthenticated: "登入狀態已過期，請重新整理頁面",
+    invalid: "座標不正確",
+  };
 
-  /** 依 Google Maps 連結或座標，查詢並自動填入地址與最近捷運站 */
-  function runPlaceLookup(input: { mapsUrl?: string; lat?: number; lng?: number }) {
-    const coordsWereEmpty = !lat.trim() && !lng.trim();
+  /**
+   * 依座標同時查詢地址與最近捷運站，各自完成就各自填入（只填空白欄位）。
+   * 查詢結果與失敗原因會顯示在欄位下方。
+   */
+  function lookupByCoords(latitude: number, longitude: number, prefix: string[] = []) {
     setGeoMessage(null);
     startLookup(async () => {
-      try {
-        const d = await lookupPlaceDetails(input);
-        if (!d.coords) {
-          setGeoMessage(
-            input.mapsUrl
-              ? "這個連結無法取得座標，可以在 Google Maps 按右鍵複製座標後貼到「緯度」"
-              : "請先填入座標",
-          );
-          return;
+      const notes = [...prefix];
+      const filled: string[] = [];
+      const [addr, station] = await Promise.all([
+        lookupAddressAction(latitude, longitude).catch(() => ({ ok: false as const, reason: "unavailable" as const })),
+        lookupStationAction(latitude, longitude).catch(() => ({ ok: false as const, reason: "unavailable" as const })),
+      ]);
+
+      if (addr.ok) {
+        const d = addr.data;
+        if (d.city && !city) {
+          setCity(d.city);
+          filled.push("縣市");
+          if (d.district && !district) {
+            setDistrict(d.district);
+            filled.push("行政區");
+          }
+        } else if (d.district && !district && (!d.city || d.city === city)) {
+          setDistrict(d.district);
+          filled.push("行政區");
         }
-        const filled = applyPlaceDetails(d, coordsWereEmpty);
-        const notes: string[] = [];
-        if (!d.station) notes.push("附近 1.5 公里內沒有捷運站");
-        if (!d.address && !d.city) notes.push("查不到地址");
-        setGeoMessage(
-          [filled.length ? `已自動填入：${filled.join("、")}` : "欄位都已經有內容，沒有覆蓋", ...notes].join("；") +
-            "。內容由 OpenStreetMap 推算，請再確認一下。",
-        );
-      } catch {
-        setGeoMessage("暫時無法查詢地點資訊，請稍後再試或手動填寫");
+        if (fillIfEmpty("address", d.address)) filled.push("地址");
+        if (!d.city && !d.address) notes.push("查不到這個位置的地址");
+      } else {
+        notes.push(`地址查詢失敗（${FAIL_TEXT[addr.reason] ?? "未知原因"}）`);
       }
+
+      if (station.ok) {
+        const st = station.data;
+        if (!st) notes.push("附近 1.5 公里內沒有捷運站");
+        else if (fillIfEmpty("nearestMrtStation", st.name)) {
+          fillIfEmpty("mrtLine", st.line);
+          fillIfEmpty("walkingMinutes", st.walkingMinutes);
+          filled.push(`最近捷運站（${st.name}${st.line ? `・${st.line}` : ""}，步行約 ${st.walkingMinutes} 分鐘）`);
+        }
+      } else {
+        notes.push(`捷運站查詢失敗（${FAIL_TEXT[station.reason] ?? "未知原因"}），可以稍後按「依座標填入地址與捷運站」再試一次`);
+      }
+
+      const head = filled.length ? `已自動填入：${filled.join("、")}` : prefix.length ? "" : "沒有新的資料可以填入（已有內容的欄位不會覆蓋）";
+      setGeoMessage([head, ...notes].filter(Boolean).join("；") + (filled.length ? "。資料來自 OpenStreetMap，請再確認一下。" : "。"));
     });
   }
 
@@ -247,7 +247,7 @@ export function RestaurantForm({
         setLat(String(latitude));
         setLng(String(longitude));
         setLocating(false);
-        runPlaceLookup({ lat: latitude, lng: longitude });
+        lookupByCoords(latitude, longitude, ["已填入目前位置"]);
       },
       () => {
         setLocating(false);
@@ -260,9 +260,44 @@ export function RestaurantForm({
   function onMapsUrlChange(value: string) {
     setMapsUrl(value);
     const trimmed = value.trim();
-    // 完整網址（含座標）或手機分享的短網址：交給伺服器查出座標、地址與最近捷運站
-    if (extractCoordsFromGoogleMapsUrl(trimmed) || isGoogleMapsShortLink(trimmed)) {
-      runPlaceLookup({ mapsUrl: trimmed });
+    const coordsEmpty = !lat.trim() && !lng.trim();
+
+    // 網址裡直接有座標：立刻填入（不需要等伺服器），接著查地址與捷運站
+    const direct = extractCoordsFromGoogleMapsUrl(trimmed);
+    if (direct) {
+      if (coordsEmpty) {
+        setLat(String(direct.lat));
+        setLng(String(direct.lng));
+      }
+      const c = coordsEmpty ? direct : { lat: Number(lat), lng: Number(lng) };
+      lookupByCoords(c.lat, c.lng, coordsEmpty ? ["已從網址填入座標"] : []);
+      return;
+    }
+
+    // 手機分享的短網址：先請伺服器展開取得座標
+    if (isGoogleMapsShortLink(trimmed)) {
+      setGeoMessage(null);
+      startLookup(async () => {
+        const r = await resolveMapsLinkAction(trimmed).catch(() => ({ ok: false as const, reason: "unavailable" as const }));
+        if (!r.ok) {
+          setGeoMessage(
+            r.reason === "unauthenticated"
+              ? FAIL_TEXT.unauthenticated
+              : "無法展開這個分享連結。可以在電腦版 Google Maps 複製網址列的完整網址，或按右鍵複製座標貼到「緯度」",
+          );
+          return;
+        }
+        if (!r.coords) {
+          setGeoMessage("分享連結裡沒有座標資訊。可以在 Google Maps 對地點按右鍵複製座標，貼到「緯度」");
+          return;
+        }
+        const c = coordsEmpty ? r.coords : { lat: Number(lat), lng: Number(lng) };
+        if (coordsEmpty) {
+          setLat(String(r.coords.lat));
+          setLng(String(r.coords.lng));
+        }
+        lookupByCoords(c.lat, c.lng, coordsEmpty ? ["已從分享連結填入座標"] : []);
+      });
     }
   }
 
@@ -544,7 +579,7 @@ export function RestaurantForm({
                 variant="outline"
                 size="sm"
                 disabled={lookingUp}
-                onClick={() => runPlaceLookup({ lat: latNum, lng: lngNum })}
+                onClick={() => lookupByCoords(latNum, lngNum)}
               >
                 <Wand2 />
                 依座標填入地址與捷運站
