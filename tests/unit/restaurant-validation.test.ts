@@ -70,6 +70,12 @@ describe("extractCoordsFromGoogleMapsUrl", () => {
   ])("%s", (url, expected) => {
     expect(extractCoordsFromGoogleMapsUrl(url)).toEqual(expected);
   });
+  it("同時有畫面中心與店家位置時，使用店家位置", () => {
+    const url =
+      "https://www.google.com/maps/place/%E9%9D%92%E6%B2%90+(%E4%B8%AD%E5%B1%B1%E5%BA%97)/@25.0523946,121.5179828,16.51z/data=!4m10!1m3!11m2!2sGGHKEP1KDXZTg_qAvh1q1z-D1ayyAA!3e2!3m5!1s0x3442a900776b29a1:0xffce93823860ad5!8m2!3d25.0511832!4d121.5201349!16s%2Fg%2F11zj655578?entry=ttu&g_ep=EgoyMDI2MTIwOC4wIKXMDSoASAFQAw%3D%3D";
+    expect(extractCoordsFromGoogleMapsUrl(url)).toEqual({ lat: 25.0511832, lng: 121.5201349 });
+  });
+
   it("短網址無法解析", () => {
     expect(extractCoordsFromGoogleMapsUrl("https://maps.app.goo.gl/abc")).toBeNull();
   });

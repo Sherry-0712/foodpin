@@ -8,6 +8,8 @@ import {
   parseNominatimAddress,
   pickLine,
   pickNearestStation,
+  linesForStation,
+  type OverpassElement,
   placeNameFromGoogleMapsUrl,
 } from "@/lib/places/parse";
 
@@ -54,9 +56,11 @@ describe("pickNearestStation", () => {
     const origin = { lat: 25.0336, lng: 121.5436 };
     const best = pickNearestStation(
       [
-        { type: "node", id: 1, lat: 25.0335, lon: 121.5434, tags: { name: "大安" } },
-        { type: "node", id: 2, lat: 25.0414, lon: 121.5437, tags: { name: "忠孝復興" } },
+        { type: "node", id: 1, lat: 25.0335, lon: 121.5434, tags: { name: "大安", railway: "station", station: "subway" } },
+        { type: "node", id: 2, lat: 25.0414, lon: 121.5437, tags: { name: "忠孝復興", railway: "station", station: "subway" } },
         { type: "node", id: 3, lat: 25.03, lon: 121.54 },
+        // 台鐵車站不算捷運站
+        { type: "node", id: 4, lat: 25.0336, lon: 121.5436, tags: { name: "某台鐵站", railway: "station", train: "yes" } },
       ],
       origin,
     );
@@ -100,5 +104,23 @@ describe("placeNameFromGoogleMapsUrl", () => {
     ["https://www.google.com/maps/@25.03,121.5,17z", null],
   ])("%s", (url, expected) => {
     expect(placeNameFromGoogleMapsUrl(url)).toBe(expected);
+  });
+});
+
+describe("linesForStation", () => {
+  const station = { id: 1, name: "大安", lat: 25.033, lng: 121.5436, distance: 50 };
+  it("透過附近的停靠點找到路線", () => {
+    const elements: OverpassElement[] = [
+      { type: "node", id: 1, lat: 25.033, lon: 121.5436, tags: { name: "大安", railway: "station", station: "subway" } },
+      { type: "node", id: 11, lat: 25.0331, lon: 121.5437 },
+      { type: "node", id: 99, lat: 25.06, lon: 121.55 },
+      { type: "relation", id: 100, tags: { route: "subway", name: "臺北捷運文湖線：動物園 → 南港展覽館" }, members: [{ type: "node", ref: 11, role: "stop" }] },
+      { type: "relation", id: 101, tags: { route: "subway", name: "臺北捷運板南線" }, members: [{ type: "node", ref: 99, role: "stop" }] },
+      { type: "relation", id: 102, tags: { route: "train", name: "台鐵縱貫線" }, members: [{ type: "node", ref: 11, role: "stop" }] },
+    ];
+    expect(linesForStation(elements, station)).toBe("文湖線");
+  });
+  it("找不到路線時回傳 null", () => {
+    expect(linesForStation([], station)).toBeNull();
   });
 });
