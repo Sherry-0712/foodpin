@@ -28,6 +28,7 @@ export type RecentRestaurant = {
   district: string | null;
   status: string;
   coverImagePath: string | null;
+  sourceUrl: string | null;
   createdAt: string;
   creatorName: string | null;
 };
@@ -36,7 +37,7 @@ export async function getRecentRestaurants(workspaceId: string, limit = 6): Prom
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("restaurants")
-    .select("id, name, city, district, status, cover_image_path, created_at, creator:profiles!restaurants_created_by_fkey(display_name)")
+    .select("id, name, city, district, status, cover_image_path, source_url, created_at, creator:profiles!restaurants_created_by_fkey(display_name)")
     .eq("workspace_id", workspaceId)
     .order("created_at", { ascending: false })
     .limit(limit);
@@ -48,6 +49,7 @@ export async function getRecentRestaurants(workspaceId: string, limit = 6): Prom
     district: r.district,
     status: r.status,
     coverImagePath: r.cover_image_path,
+    sourceUrl: r.source_url,
     createdAt: r.created_at,
     creatorName: r.creator?.display_name ?? null,
   }));

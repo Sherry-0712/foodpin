@@ -134,3 +134,18 @@ export function extractCoordsFromGoogleMapsUrl(url: string): { lat: number; lng:
   }
   return null;
 }
+
+/** 解析「25.0330, 121.5436」這種座標字串（Google Maps 右鍵複製的格式），也接受全形逗號與空白分隔 */
+export function parseCoordPair(text: string): { lat: number; lng: number } | null {
+  const m = text.trim().match(/^\(?\s*(-?\d{1,2}(?:\.\d+)?)\s*[,，\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*\)?$/);
+  if (!m) return null;
+  const lat = Number(m[1]);
+  const lng = Number(m[2]);
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  return { lat, lng };
+}
+
+/** 是否為 Google Maps 短網址（手機分享按鈕產生的格式） */
+export function isGoogleMapsShortLink(url: string): boolean {
+  return /^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps)\//i.test(url.trim());
+}

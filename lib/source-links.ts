@@ -81,3 +81,24 @@ export function sourceLabel(url: string | null | undefined): string | null {
   const parsed = parseSourceUrl(url);
   return parsed ? SOURCE_KIND_LABEL[parsed.kind] : "影片連結";
 }
+
+/**
+ * YouTube 官方公開的影片縮圖網址（不需要 API Key）。
+ * 只用來「顯示」，不會下載或存進 Storage；使用者自己上傳的照片永遠優先。
+ * Instagram 沒有開放免費的取得方式，因此沒有對應功能。
+ */
+export function youtubeThumbnailUrl(sourceUrl: string | null | undefined): string | null {
+  if (!sourceUrl) return null;
+  const parsed = parseSourceUrl(sourceUrl);
+  if (parsed?.platform !== "youtube") return null;
+  return `https://i.ytimg.com/vi/${encodeURIComponent(parsed.key)}/hqdefault.jpg`;
+}
+
+/** 餐廳封面：自己上傳的照片 → YouTube 縮圖 → 沒有（顯示預設圖示） */
+export function resolveCoverUrl(
+  coverPath: string | null | undefined,
+  sourceUrl: string | null | undefined,
+  signed: Map<string, string>,
+): string | null {
+  return (coverPath ? signed.get(coverPath) : undefined) ?? youtubeThumbnailUrl(sourceUrl);
+}
