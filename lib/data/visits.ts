@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { PlaceKind } from "@/lib/constants/restaurant";
 import { STORAGE_BUCKETS } from "@/lib/images/constants";
 import { signPaths } from "@/lib/storage/server";
 import { createClient } from "@/lib/supabase/server";
@@ -22,6 +23,7 @@ export type Visit = {
   createdAt: string;
   updatedAt: string;
   restaurantName?: string;
+  restaurantKind?: PlaceKind;
 };
 
 type VisitRow = {
@@ -35,7 +37,7 @@ type VisitRow = {
   created_at: string;
   updated_at: string;
   profile: { display_name: string; avatar_path: string | null } | null;
-  restaurant?: { name: string } | null;
+  restaurant?: { name: string; kind: string } | null;
 };
 
 const VISIT_COLUMNS =
@@ -60,6 +62,7 @@ async function hydrate(rows: VisitRow[]): Promise<Visit[]> {
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     restaurantName: r.restaurant?.name,
+    restaurantKind: r.restaurant?.kind === "attraction" ? "attraction" : "restaurant",
   }));
 }
 
@@ -87,7 +90,7 @@ export async function getWorkspaceVisits(
   const supabase = await createClient();
   let query = supabase
     .from("restaurant_visits")
-    .select(`${VISIT_COLUMNS}, restaurant:restaurants!restaurant_visits_restaurant_fk(name)`)
+    .select(`${VISIT_COLUMNS}, restaurant:restaurants!restaurant_visits_restaurant_fk(name, kind)`)
     .eq("workspace_id", workspaceId);
   if (options.userId) query = query.eq("user_id", options.userId);
   const { data, error } = await query

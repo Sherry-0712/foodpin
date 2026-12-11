@@ -1,3 +1,5 @@
+import type { PlaceKind } from "@/lib/constants/restaurant";
+
 /**
  * 地圖服務抽象層。
  *
@@ -42,8 +44,10 @@ export type MapMarkerData = {
   lat: number;
   lng: number;
   title: string;
-  /** 標記顏色（CSS 色碼或變數） */
+  /** 標記顏色（CSS 色碼或變數），代表收藏狀態 */
   color: string;
+  /** 標記內的圖示，代表種類（餐廳／景點） */
+  kind?: PlaceKind;
 };
 
 /** 地圖元件的共同介面：之後改用 Google Maps 時，新元件實作相同的 props 即可 */

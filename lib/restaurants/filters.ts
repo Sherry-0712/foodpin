@@ -2,7 +2,7 @@
  * 餐廳篩選條件：存在網址參數中，收藏列表與美食地圖共用同一套規則，
  * 因此兩者永遠顯示相同的資料。
  */
-import { RESTAURANT_STATUSES, type RestaurantStatus } from "@/lib/constants/restaurant";
+import { PLACE_KINDS, RESTAURANT_STATUSES, type PlaceKind, type RestaurantStatus } from "@/lib/constants/restaurant";
 
 export const SORT_OPTIONS = {
   newest: "最新收藏",
@@ -25,6 +25,8 @@ export const VISITED_OPTIONS = { no: "尚未造訪", yes: "已造訪" } as const
 export type VisitedOption = keyof typeof VISITED_OPTIONS;
 
 export type RestaurantFilters = {
+  /** 分頁：只看餐廳或只看景點（未指定＝全部） */
+  kind?: PlaceKind;
   q?: string;
   /** 縣市名稱，或「其他縣市」 */
   city?: string;
@@ -59,6 +61,7 @@ export function parseFilters(params: Params): RestaurantFilters {
   const tag = first(params.tag);
   const creator = first(params.creator);
   return {
+    kind: oneOf(first(params.kind), PLACE_KINDS),
     q: first(params.q),
     city: first(params.city)?.replace(/臺/g, "台"),
     district: first(params.district)?.replace(/臺/g, "台"),

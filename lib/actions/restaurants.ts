@@ -25,6 +25,7 @@ export type RestaurantActionState =
 
 function toRow(v: RestaurantFormValues) {
   return {
+    kind: v.kind,
     name: v.name,
     source_url: v.sourceUrl,
     cover_image_path: v.coverImagePath,
@@ -40,6 +41,8 @@ function toRow(v: RestaurantFormValues) {
     cuisine_type: v.cuisineType,
     budget_min: v.budgetMin,
     budget_max: v.budgetMax,
+    visit_duration: v.visitDuration,
+    opening_hours: v.openingHours,
     description: v.description,
     shared_notes: v.sharedNotes,
     status: v.status,

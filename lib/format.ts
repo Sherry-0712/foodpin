@@ -33,6 +33,12 @@ export function formatTimeLeft(value: string | Date, now: Date = new Date()): st
 }
 
 /** 預算顯示：$200–350、$200 起、$350 以內 */
+/** 景點的門票／費用：0 元顯示為「免費」 */
+export function formatCost(kind: "restaurant" | "attraction", min: number | null, max: number | null): string | null {
+  if (kind === "attraction" && (min ?? 0) === 0 && (max ?? 0) === 0 && (min !== null || max !== null)) return "免費";
+  return formatBudget(min, max);
+}
+
 export function formatBudget(min: number | null, max: number | null): string | null {
   const n = (v: number) => v.toLocaleString("zh-TW");
   if (min !== null && max !== null) return min === max ? `$${n(min)}` : `$${n(min)}–${n(max)}`;

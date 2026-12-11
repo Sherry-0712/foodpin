@@ -24,6 +24,7 @@ export async function getDashboardStats(workspaceId: string): Promise<DashboardS
 export type RecentRestaurant = {
   id: string;
   name: string;
+  kind: "restaurant" | "attraction";
   city: string | null;
   district: string | null;
   status: string;
@@ -37,7 +38,7 @@ export async function getRecentRestaurants(workspaceId: string, limit = 6): Prom
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("restaurants")
-    .select("id, name, city, district, status, cover_image_path, source_url, created_at, creator:profiles!restaurants_created_by_fkey(display_name)")
+    .select("id, kind, name, city, district, status, cover_image_path, source_url, created_at, creator:profiles!restaurants_created_by_fkey(display_name)")
     .eq("workspace_id", workspaceId)
     .order("created_at", { ascending: false })
     .limit(limit);
@@ -45,6 +46,7 @@ export async function getRecentRestaurants(workspaceId: string, limit = 6): Prom
   return (data ?? []).map((r) => ({
     id: r.id,
     name: r.name,
+    kind: r.kind === "attraction" ? "attraction" : "restaurant",
     city: r.city,
     district: r.district,
     status: r.status,
@@ -64,7 +66,7 @@ export type ActivityItem = {
   at: string;
 };
 
-/** 最近成員活動：新增餐廳、加入空間、留下用餐紀錄（依時間合併） */
+/** 最近成員活動：新增收藏、加入空間、留下用餐紀錄（依時間合併） */
 export async function getRecentActivity(workspaceId: string, limit = 8): Promise<ActivityItem[]> {
   const supabase = await createClient();
   const [restaurants, members, visits] = await Promise.all([

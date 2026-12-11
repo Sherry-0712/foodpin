@@ -52,6 +52,9 @@ type SourceRow = {
   cuisine_type: string | null;
   budget_min: number | null;
   budget_max: number | null;
+  kind: string;
+  visit_duration: string | null;
+  opening_hours: string | null;
   description: string | null;
   shared_notes: string | null;
   status: string;
@@ -93,7 +96,7 @@ export async function copyRestaurants(input: {
   const { data: rows, error: sErr } = await supabase
     .from("restaurants")
     .select(
-      "id, name, source_url, source_platform, source_key, cover_image_path, city, district, address, latitude, longitude, google_maps_url, nearest_mrt_station, mrt_line, walking_minutes, cuisine_type, budget_min, budget_max, description, shared_notes, status, restaurant_tags(tag:tags(name))",
+      "id, name, source_url, source_platform, source_key, cover_image_path, city, district, address, latitude, longitude, google_maps_url, nearest_mrt_station, mrt_line, walking_minutes, cuisine_type, budget_min, budget_max, kind, visit_duration, opening_hours, description, shared_notes, status, restaurant_tags(tag:tags(name))",
     )
     .eq("workspace_id", sourceWorkspaceId)
     .in("id", restaurantIds);
@@ -178,6 +181,9 @@ export async function copyRestaurants(input: {
           cuisine_type: src.cuisine_type,
           budget_min: src.budget_min,
           budget_max: src.budget_max,
+          kind: src.kind,
+          visit_duration: src.visit_duration,
+          opening_hours: src.opening_hours,
           description: src.description,
           shared_notes: src.shared_notes,
           status: src.status,

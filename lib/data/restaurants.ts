@@ -2,7 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 
-import type { RestaurantStatus } from "@/lib/constants/restaurant";
+import type { PlaceKind, RestaurantStatus } from "@/lib/constants/restaurant";
 import { OTHER_CITIES, OTHER_CITIES_GROUP, getRegionGroup, type RegionGroup, MAIN_CITIES } from "@/lib/constants/regions";
 import type { RestaurantFilters } from "@/lib/restaurants/filters";
 import { toIlikePattern } from "@/lib/restaurants/filters";
@@ -13,6 +13,7 @@ export type TagRef = { id: string; name: string; color: string };
 
 export type RestaurantListItem = {
   id: string;
+  kind: PlaceKind;
   name: string;
   sourceUrl: string | null;
   coverImagePath: string | null;
@@ -27,6 +28,7 @@ export type RestaurantListItem = {
   cuisineType: string | null;
   budgetMin: number | null;
   budgetMax: number | null;
+  visitDuration: string | null;
   status: RestaurantStatus;
   createdAt: string;
   createdBy: string | null;
@@ -38,13 +40,14 @@ export type RestaurantListItem = {
 };
 
 const LIST_COLUMNS =
-  "id, name, source_url, cover_image_path, city, district, address, latitude, longitude, nearest_mrt_station, mrt_line, walking_minutes, cuisine_type, budget_min, budget_max, status, created_at, created_by, creator:profiles!restaurants_created_by_fkey(display_name), restaurant_tags(tag:tags(id, name, color)), visits:restaurant_visits(rating)";
+  "id, kind, name, source_url, cover_image_path, city, district, address, latitude, longitude, nearest_mrt_station, mrt_line, walking_minutes, cuisine_type, budget_min, budget_max, visit_duration, status, created_at, created_by, creator:profiles!restaurants_created_by_fkey(display_name), restaurant_tags(tag:tags(id, name, color)), visits:restaurant_visits(rating)";
 
 /** 一個空間最多一次載入的餐廳數（朋友間使用綽綽有餘；之後需要時再改分頁） */
 export const RESTAURANT_LIST_LIMIT = 500;
 
 type ListRow = {
   id: string;
+  kind: string;
   name: string;
   source_url: string | null;
   cover_image_path: string | null;
@@ -59,6 +62,7 @@ type ListRow = {
   cuisine_type: string | null;
   budget_min: number | null;
   budget_max: number | null;
+  visit_duration: string | null;
   status: string;
   created_at: string;
   created_by: string | null;
@@ -70,6 +74,7 @@ type ListRow = {
 function mapListRow(r: ListRow): RestaurantListItem {
   return {
     id: r.id,
+    kind: r.kind === "attraction" ? "attraction" : "restaurant",
     name: r.name,
     sourceUrl: r.source_url,
     coverImagePath: r.cover_image_path,
@@ -84,6 +89,7 @@ function mapListRow(r: ListRow): RestaurantListItem {
     cuisineType: r.cuisine_type,
     budgetMin: r.budget_min,
     budgetMax: r.budget_max,
+    visitDuration: r.visit_duration,
     status: r.status as RestaurantStatus,
     createdAt: r.created_at,
     createdBy: r.created_by,
@@ -108,6 +114,7 @@ export async function listRestaurants(
   const select = filters.tag ? `${LIST_COLUMNS}, tag_filter:restaurant_tags!inner(tag_id)` : LIST_COLUMNS;
 
   let query = supabase.from("restaurants").select(select).eq("workspace_id", workspaceId);
+  if (filters.kind) query = query.eq("kind", filters.kind);
 
   if (filters.q) {
     const pattern = toIlikePattern(filters.q);
@@ -166,6 +173,7 @@ export async function listRestaurants(
 export type RestaurantDetail = RestaurantListItem & {
   workspaceId: string;
   googleMapsUrl: string | null;
+  openingHours: string | null;
   description: string | null;
   sharedNotes: string | null;
   updatedAt: string;
@@ -175,7 +183,7 @@ export async function getRestaurant(workspaceId: string, restaurantId: string): 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("restaurants")
-    .select(`${LIST_COLUMNS}, workspace_id, google_maps_url, description, shared_notes, updated_at`)
+    .select(`${LIST_COLUMNS}, workspace_id, google_maps_url, opening_hours, description, shared_notes, updated_at`)
     .eq("workspace_id", workspaceId)
     .eq("id", restaurantId)
     .maybeSingle();
@@ -185,6 +193,7 @@ export async function getRestaurant(workspaceId: string, restaurantId: string): 
   const row = data as unknown as ListRow & {
     workspace_id: string;
     google_maps_url: string | null;
+    opening_hours: string | null;
     description: string | null;
     shared_notes: string | null;
     updated_at: string;
@@ -193,6 +202,7 @@ export async function getRestaurant(workspaceId: string, restaurantId: string): 
     ...mapListRow(row),
     workspaceId: row.workspace_id,
     googleMapsUrl: row.google_maps_url,
+    openingHours: row.opening_hours,
     description: row.description,
     sharedNotes: row.shared_notes,
     updatedAt: row.updated_at,
@@ -201,6 +211,7 @@ export async function getRestaurant(workspaceId: string, restaurantId: string): 
 
 export type RestaurantFacetRow = {
   id: string;
+  kind: string;
   name: string;
   city: string | null;
   district: string | null;
@@ -216,7 +227,7 @@ export const getRestaurantFacets = cache(async (workspaceId: string): Promise<Re
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("restaurants")
-    .select("id, name, city, district, cuisine_type, nearest_mrt_station, created_by, status, created_at")
+    .select("id, kind, name, city, district, cuisine_type, nearest_mrt_station, created_by, status, created_at")
     .eq("workspace_id", workspaceId)
     .limit(5000);
   if (error) throw new Error(`讀取餐廳失敗：${error.message}`);
@@ -231,7 +242,11 @@ export type FilterOptions = {
   cities: string[];
   districtsByCity: Record<string, string[]>;
   cuisines: string[];
+  /** 依種類分開的類型（餐廳類型／景點類型） */
+  cuisinesByKind: Record<PlaceKind, string[]>;
   mrtStations: string[];
+  /** 各種類的收藏數（分頁上顯示） */
+  kindCounts: Record<PlaceKind | "all", number>;
 };
 
 export async function getFilterOptions(workspaceId: string): Promise<FilterOptions> {
@@ -245,7 +260,16 @@ export async function getFilterOptions(workspaceId: string): Promise<FilterOptio
     cities,
     districtsByCity,
     cuisines: distinctSorted(rows.map((r) => r.cuisine_type)),
+    cuisinesByKind: {
+      restaurant: distinctSorted(rows.filter((r) => r.kind !== "attraction").map((r) => r.cuisine_type)),
+      attraction: distinctSorted(rows.filter((r) => r.kind === "attraction").map((r) => r.cuisine_type)),
+    },
     mrtStations: distinctSorted(rows.map((r) => r.nearest_mrt_station)),
+    kindCounts: {
+      all: rows.length,
+      restaurant: rows.filter((r) => r.kind !== "attraction").length,
+      attraction: rows.filter((r) => r.kind === "attraction").length,
+    },
   };
 }
 

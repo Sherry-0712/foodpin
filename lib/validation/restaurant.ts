@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { RESTAURANT_STATUSES } from "@/lib/constants/restaurant";
+import { PLACE_KINDS, RESTAURANT_STATUSES } from "@/lib/constants/restaurant";
 import { parseSourceUrl } from "@/lib/source-links";
 
 /** 選填文字：去空白，空字串轉 null */
@@ -43,7 +43,8 @@ const optionalCoord = (min: number, max: number, label: string) =>
 
 export const restaurantFormSchema = z
   .object({
-    name: z.string().trim().min(1, "請輸入餐廳名稱").max(100, "餐廳名稱最多 100 個字"),
+    kind: z.enum(PLACE_KINDS, { message: "種類不正確" }),
+    name: z.string().trim().min(1, "請輸入名稱").max(100, "名稱最多 100 個字"),
     sourceUrl: z
       .string()
       .trim()
@@ -70,9 +71,11 @@ export const restaurantFormSchema = z
     nearestMrtStation: optionalText(50, "捷運站"),
     mrtLine: optionalText(50, "捷運路線"),
     walkingMinutes: optionalInt(0, 180, "步行時間"),
-    cuisineType: optionalText(50, "餐廳類型"),
+    cuisineType: optionalText(50, "類型"),
     budgetMin: optionalInt(0, 1_000_000, "預算"),
     budgetMax: optionalInt(0, 1_000_000, "預算"),
+    visitDuration: optionalText(50, "建議停留時間"),
+    openingHours: optionalText(300, "營業／開放時間"),
     description: optionalText(2000, "介紹"),
     sharedNotes: optionalText(2000, "共同備註"),
     status: z.enum(RESTAURANT_STATUSES, { message: "收藏狀態不正確" }),
@@ -83,7 +86,7 @@ export const restaurantFormSchema = z
       ctx.addIssue({ code: "custom", path: ["latitude"], message: "經度和緯度需要同時填寫" });
     }
     if (v.budgetMin !== null && v.budgetMax !== null && v.budgetMax < v.budgetMin) {
-      ctx.addIssue({ code: "custom", path: ["budgetMax"], message: "預算上限不能小於下限" });
+      ctx.addIssue({ code: "custom", path: ["budgetMax"], message: "上限不能小於下限" });
     }
   });
 
@@ -96,6 +99,7 @@ export function readRestaurantForm(formData: FormData) {
     return typeof v === "string" ? v : "";
   };
   return restaurantFormSchema.safeParse({
+    kind: text("kind") || "restaurant",
     name: text("name"),
     sourceUrl: text("sourceUrl"),
     coverImagePath: text("coverImagePath"),
@@ -111,6 +115,8 @@ export function readRestaurantForm(formData: FormData) {
     cuisineType: text("cuisineType"),
     budgetMin: text("budgetMin"),
     budgetMax: text("budgetMax"),
+    visitDuration: text("visitDuration"),
+    openingHours: text("openingHours"),
     description: text("description"),
     sharedNotes: text("sharedNotes"),
     status: text("status") || "want_to_visit",
