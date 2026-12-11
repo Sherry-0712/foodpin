@@ -4,7 +4,7 @@ import { Link2 } from "lucide-react";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import { RestaurantForm } from "@/components/restaurants/restaurant-form";
-import { getWorkspaceTags } from "@/lib/data/restaurants";
+import { getFilterOptions, getWorkspaceTags } from "@/lib/data/restaurants";
 import { requireWorkspace } from "@/lib/workspace/page-context";
 
 /** 表單會呼叫地址與捷運站查詢（外部免費服務可能較慢），放寬伺服器執行時間上限 */
@@ -25,11 +25,11 @@ export default async function NewRestaurantPage({ params }: PageProps<"/w/[works
     );
   }
 
-  const tags = await getWorkspaceTags(workspaceId);
+  const [tags, options] = await Promise.all([getWorkspaceTags(workspaceId), getFilterOptions(workspaceId)]);
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <PageHeader title="新增餐廳" description={`收藏到「${ctx.workspace.name}」，所有成員都會看到`} />
-      <RestaurantForm workspaceId={workspaceId} tags={tags} />
+      <RestaurantForm workspaceId={workspaceId} tags={tags} usedCuisines={options.cuisines} />
     </div>
   );
 }

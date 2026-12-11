@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { PageHeader } from "@/components/common/page-header";
 import { RestaurantForm } from "@/components/restaurants/restaurant-form";
-import { getRestaurant, getWorkspaceTags } from "@/lib/data/restaurants";
+import { getFilterOptions, getRestaurant, getWorkspaceTags } from "@/lib/data/restaurants";
 import { STORAGE_BUCKETS } from "@/lib/images/constants";
 import { signPath } from "@/lib/storage/server";
 import { isValidWorkspaceId } from "@/lib/workspace/shell";
@@ -21,9 +21,10 @@ export default async function EditRestaurantPage({
   const ctx = await requireWorkspace(workspaceId);
   if (ctx.preview || !isValidWorkspaceId(restaurantId)) notFound();
 
-  const [restaurant, tags] = await Promise.all([
+  const [restaurant, tags, options] = await Promise.all([
     getRestaurant(workspaceId, restaurantId),
     getWorkspaceTags(workspaceId),
+    getFilterOptions(workspaceId),
   ]);
   if (!restaurant) notFound();
   const coverUrl = await signPath(STORAGE_BUCKETS.media, restaurant.coverImagePath);
@@ -31,7 +32,7 @@ export default async function EditRestaurantPage({
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <PageHeader title="編輯餐廳" description={restaurant.name} />
-      <RestaurantForm workspaceId={workspaceId} tags={tags} restaurant={restaurant} coverUrl={coverUrl} />
+      <RestaurantForm workspaceId={workspaceId} tags={tags} usedCuisines={options.cuisines} restaurant={restaurant} coverUrl={coverUrl} />
     </div>
   );
 }
