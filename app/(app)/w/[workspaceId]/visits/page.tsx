@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { summarizeRatings } from "@/lib/visits/summary";
 import { requireWorkspace } from "@/lib/workspace/page-context";
 
-export const metadata: Metadata = { title: "吃過紀錄" };
+export const metadata: Metadata = { title: "去過紀錄" };
 
 function groupByMonth(visits: Visit[]) {
   const groups = new Map<string, Visit[]>();
@@ -35,8 +35,8 @@ export default async function VisitsPage({ params, searchParams }: PageProps<"/w
   if (ctx.preview) {
     return (
       <div className="space-y-5">
-        <PageHeader title="吃過紀錄" description="成員們的用餐日期、評分與心得" />
-        <EmptyState icon={CalendarCheck} title="預覽模式" description="設定 Supabase 後即可留下用餐紀錄。" />
+        <PageHeader title="去過紀錄" description="成員們的造訪日期、評分與心得" />
+        <EmptyState icon={CalendarCheck} title="預覽模式" description="設定 Supabase 後即可留下紀錄。" />
       </div>
     );
   }
@@ -61,7 +61,7 @@ export default async function VisitsPage({ params, searchParams }: PageProps<"/w
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <RealtimeRefresh workspaceId={workspaceId} tables={["restaurant_visits"]} />
-      <PageHeader title="吃過紀錄" description="每位成員的紀錄分開保存，只有本人可以修改" />
+      <PageHeader title="去過紀錄" description="每位成員的紀錄分開保存，只有本人可以修改" />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <nav className="flex rounded-lg bg-muted p-1" aria-label="紀錄範圍">
@@ -77,13 +77,13 @@ export default async function VisitsPage({ params, searchParams }: PageProps<"/w
       {visits.length === 0 ? (
         <EmptyState
           icon={CalendarCheck}
-          title={who === "me" ? "你還沒有用餐紀錄" : "還沒有任何用餐紀錄"}
-          description="到餐廳頁面按「我吃過了，寫紀錄」，記下日期、評分、心得和照片。"
+          title={who === "me" ? "你還沒有任何紀錄" : "還沒有任何紀錄"}
+          description="到餐廳或景點頁面按「我吃過了／我去過了，寫紀錄」，記下日期、評分、心得和照片。"
           action={
             <Button asChild variant="outline">
               <Link href={`${routes.restaurants(workspaceId)}?visited=no`}>
                 <Heart />
-                看看還沒吃過的餐廳
+                看看還沒去過的收藏
               </Link>
             </Button>
           }
@@ -102,7 +102,8 @@ export default async function VisitsPage({ params, searchParams }: PageProps<"/w
                       visit={v}
                       workspaceId={workspaceId}
                       currentUserId={ctx.userId}
-                      restaurantName={v.restaurantName ?? "餐廳"}
+                      restaurantName={v.restaurantName ?? "收藏"}
+                      kind={v.restaurantKind}
                       restaurantHref={`${routes.restaurants(workspaceId)}/${v.restaurantId}`}
                     />
                   </li>

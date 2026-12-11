@@ -144,6 +144,13 @@
   border-radius: 9999px;
   background: #fffdf9;
 }
+.fp-marker-icon {
+  width: 52%;
+  height: 52%;
+  color: #fffdf9;
+  /* 水滴本身旋轉了 -45 度，圖示轉回來保持正向 */
+  transform: rotate(45deg);
+}
 .fp-marker.is-selected {
   border-width: 3px;
   box-shadow: 0 4px 12px rgb(58 54 50 / 0.45);

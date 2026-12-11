@@ -9,8 +9,9 @@ import {
   MapPinOff,
   Navigation,
   Pencil,
+  Clock,
+  Tag,
   TrainFront,
-  UtensilsCrossed,
   Wallet,
 } from "lucide-react";
 
@@ -26,18 +27,19 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getRestaurant } from "@/lib/data/restaurants";
 import { getRestaurantVisits } from "@/lib/data/visits";
 import { getMyWorkspaces } from "@/lib/data/workspaces";
-import { formatBudget, formatDate, formatRegion } from "@/lib/format";
+import { formatCost, formatDate, formatRegion } from "@/lib/format";
 import { STORAGE_BUCKETS } from "@/lib/images/constants";
 import { mapConfig } from "@/lib/maps/config";
 import { getValidLatLng } from "@/lib/maps/navigation";
-import { STATUS_MARKER_COLOR } from "@/lib/constants/restaurant";
+import { PLACE_KIND_META, STATUS_MARKER_COLOR } from "@/lib/constants/restaurant";
+import { PlaceKindIcon } from "@/components/restaurants/place-kind-icon";
 import { routes } from "@/lib/routes";
 import { sourceLabel, youtubeThumbnailUrl } from "@/lib/source-links";
 import { signPath } from "@/lib/storage/server";
 import { isValidWorkspaceId } from "@/lib/workspace/shell";
 import { requireWorkspace } from "@/lib/workspace/page-context";
 
-export const metadata: Metadata = { title: "餐廳" };
+export const metadata: Metadata = { title: "收藏" };
 
 export default async function RestaurantDetailPage({
   params,
@@ -60,6 +62,7 @@ export default async function RestaurantDetailPage({
   const searchUrl = nav.searchUrl(r);
   const canDelete = ctx.role === "owner" || ctx.role === "admin";
   const editHref = `${routes.restaurants(workspaceId)}/${r.id}/edit`;
+  const kindMeta = PLACE_KIND_META[r.kind];
 
   const info: { icon: typeof MapPin; label: string; value: string | null }[] = [
     { icon: MapPin, label: "地區", value: formatRegion(r.city, r.district) },
@@ -73,8 +76,10 @@ export default async function RestaurantDetailPage({
             .join("・")
         : null,
     },
-    { icon: UtensilsCrossed, label: "類型", value: r.cuisineType },
-    { icon: Wallet, label: "預算", value: formatBudget(r.budgetMin, r.budgetMax) },
+    { icon: Tag, label: "類型", value: r.cuisineType },
+    { icon: Wallet, label: r.kind === "attraction" ? "門票" : "預算", value: formatCost(r.kind, r.budgetMin, r.budgetMax) },
+    ...(r.kind === "attraction" ? [{ icon: Clock, label: "停留", value: r.visitDuration }] : []),
+    { icon: Clock, label: r.kind === "attraction" ? "開放" : "營業", value: r.openingHours },
   ];
 
   return (
@@ -111,13 +116,17 @@ export default async function RestaurantDetailPage({
         <div className="space-y-4 p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-1.5">
+              <p className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                <PlaceKindIcon kind={r.kind} className="size-3.5" />
+                {kindMeta.label}
+              </p>
               <h1 className="text-2xl font-semibold tracking-tight">{r.name}</h1>
               <p className="text-sm text-muted-foreground">
                 {r.creatorName ? `${r.creatorName} 收藏於 ` : "收藏於 "}
                 {formatDate(r.createdAt)}
               </p>
             </div>
-            <StatusSelect workspaceId={workspaceId} restaurantId={r.id} status={r.status} />
+            <StatusSelect workspaceId={workspaceId} restaurantId={r.id} status={r.status} kind={r.kind} />
           </div>
 
           {r.tags.length ? (
@@ -167,7 +176,7 @@ export default async function RestaurantDetailPage({
       <div className="grid gap-6 md:grid-cols-[1.2fr_1fr]">
         <Card>
           <CardHeader>
-            <CardTitle>餐廳資訊</CardTitle>
+            <CardTitle>{kindMeta.label}資訊</CardTitle>
           </CardHeader>
           <CardContent className="space-y-5">
             <dl className="space-y-3 text-sm">
@@ -204,7 +213,7 @@ export default async function RestaurantDetailPage({
             {coords ? (
               <div className="space-y-3">
                 <RestaurantMap
-                  markers={[{ id: r.id, lat: coords.lat, lng: coords.lng, title: r.name, color: STATUS_MARKER_COLOR[r.status] }]}
+                  markers={[{ id: r.id, lat: coords.lat, lng: coords.lng, title: r.name, color: STATUS_MARKER_COLOR[r.status], kind: r.kind }]}
                   compact
                   className="aspect-[4/3] overflow-hidden rounded-xl border"
                 />
@@ -216,14 +225,14 @@ export default async function RestaurantDetailPage({
                     href={r.city ? `${routes.map(workspaceId)}?city=${encodeURIComponent(r.city)}` : routes.map(workspaceId)}
                     className="text-primary hover:underline"
                   >
-                    在美食地圖查看附近收藏
+                    在地圖查看附近收藏
                   </Link>
                 </div>
               </div>
             ) : (
               <div className="space-y-3 rounded-xl border border-dashed p-5 text-center">
                 <MapPinOff className="mx-auto size-6 text-muted-foreground" />
-                <p className="text-sm text-muted-foreground">還沒有座標，所以不會出現在美食地圖上。</p>
+                <p className="text-sm text-muted-foreground">還沒有座標，所以不會出現在地圖上。</p>
                 <Button asChild variant="outline" size="sm">
                   <Link href={`${editHref}#latitude`}>補充位置</Link>
                 </Button>
@@ -239,6 +248,7 @@ export default async function RestaurantDetailPage({
         restaurantId={r.id}
         restaurantName={r.name}
         currentUserId={ctx.userId}
+        kind={r.kind}
       />
     </div>
   );

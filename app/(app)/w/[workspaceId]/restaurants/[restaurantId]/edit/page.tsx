@@ -32,7 +32,7 @@ export default async function EditRestaurantPage({
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <PageHeader title="編輯餐廳" description={restaurant.name} />
-      <RestaurantForm workspaceId={workspaceId} tags={tags} usedCuisines={options.cuisines} restaurant={restaurant} coverUrl={coverUrl} />
+      <RestaurantForm workspaceId={workspaceId} tags={tags} usedCuisines={options.cuisinesByKind} restaurant={restaurant} coverUrl={coverUrl} />
     </div>
   );
 }

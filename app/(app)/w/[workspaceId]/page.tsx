@@ -40,8 +40,8 @@ export const metadata: Metadata = { title: "Dashboard" };
 
 const statTiles = [
   { key: "total", label: "收藏總數", icon: Heart, tone: "text-primary bg-sidebar-active", query: "" },
-  { key: "want", label: "想吃", icon: Sparkles, tone: "text-[#8a6326] bg-status-want/15", query: "?visited=no" },
-  { key: "visited", label: "吃過", icon: CalendarCheck, tone: "text-[#3f6b5f] bg-status-visited/15", query: "?visited=yes" },
+  { key: "want", label: "想去",  icon: Sparkles, tone: "text-[#8a6326] bg-status-want/15", query: "?visited=no" },
+  { key: "visited", label: "去過",  icon: CalendarCheck, tone: "text-[#3f6b5f] bg-status-visited/15", query: "?visited=yes" },
   { key: "members", label: "成員", icon: Users, tone: "text-accent-foreground bg-accent", query: null },
 ] as const;
 
@@ -53,7 +53,7 @@ export default async function DashboardPage({ params }: PageProps<"/w/[workspace
     <Button asChild className="hidden md:inline-flex">
       <Link href={routes.newRestaurant(workspaceId)}>
         <Plus />
-        新增餐廳
+        新增收藏
       </Link>
     </Button>
   );
@@ -135,7 +135,7 @@ export default async function DashboardPage({ params }: PageProps<"/w/[workspace
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>最近新增的餐廳</CardTitle>
+            <CardTitle>最近新增的收藏</CardTitle>
             {recent.length ? (
               <Link href={routes.restaurants(workspaceId)} className="flex items-center text-sm text-primary hover:underline">
                 全部 <ChevronRight className="size-4" />
@@ -146,14 +146,14 @@ export default async function DashboardPage({ params }: PageProps<"/w/[workspace
             {recent.length === 0 ? (
               <EmptyState
                 icon={UtensilsCrossed}
-                title="還沒有收藏任何餐廳"
-                description="貼上一則 IG Reels，開始建立你們的美食清單。"
+                title="還沒有任何收藏"
+                description="貼上一則 IG Reels，開始收藏想去的餐廳和景點。"
                 className="border-0 bg-transparent py-8"
                 action={
                   <Button asChild>
                     <Link href={routes.newRestaurant(workspaceId)}>
                       <Plus />
-                      新增第一間餐廳
+                      新增第一個收藏
                     </Link>
                   </Button>
                 }
@@ -169,7 +169,7 @@ export default async function DashboardPage({ params }: PageProps<"/w/[workspace
                         <p className="truncate text-xs text-muted-foreground">
                           {[formatRegion(r.city, r.district), r.creatorName ? `${r.creatorName} 收藏` : null].filter(Boolean).join("・")}
                         </p>
-                        <StatusBadge status={r.status as RestaurantStatus} className="mt-1" />
+                        <StatusBadge status={r.status as RestaurantStatus} kind={r.kind} className="mt-1" />
                       </div>
                     </Link>
                   </li>
@@ -234,7 +234,7 @@ export default async function DashboardPage({ params }: PageProps<"/w/[workspace
 
 function ActivityRow({ item, href }: { item: ActivityItem; href?: string }) {
   const verb =
-    item.kind === "restaurant_added" ? "收藏了" : item.kind === "visit_added" ? "吃過並留下紀錄：" : "加入了空間";
+    item.kind === "restaurant_added" ? "收藏了" : item.kind === "visit_added" ? "去過並留下紀錄：" : "加入了空間";
   return (
     <li className="flex gap-3 text-sm">
       <UserAvatar name={item.actorName} className="size-7" />
