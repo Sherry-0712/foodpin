@@ -5,12 +5,14 @@ import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import { DeleteWorkspaceButton, LeaveWorkspaceButton } from "@/components/settings/danger-zone";
 import { InstantImageField } from "@/components/forms/instant-image-field";
+import { CoverPresetPicker } from "@/components/presets/cover-preset-picker";
 import { TagManager } from "@/components/settings/tag-manager";
 import { WorkspaceInfoForm } from "@/components/settings/workspace-info-form";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { RoleBadge } from "@/components/workspace/role-badge";
 import { setWorkspaceCover } from "@/lib/actions/images";
 import { getWorkspaceTags } from "@/lib/data/restaurants";
+import { resolveCoverSrc } from "@/lib/constants/presets";
 import { formatDate } from "@/lib/format";
 import { STORAGE_BUCKETS, storagePaths } from "@/lib/images/constants";
 import { signPath } from "@/lib/storage/server";
@@ -37,6 +39,8 @@ export default async function SettingsPage({ params }: PageProps<"/w/[workspaceI
     getWorkspaceTags(workspaceId),
     signPath(STORAGE_BUCKETS.media, ctx.workspace.coverImagePath),
   ]);
+  const displayCover = resolveCoverSrc(coverUrl, ctx.workspace.coverPreset, workspaceId);
+  const coverKey = `${ctx.workspace.coverImagePath ?? ""}|${ctx.workspace.coverPreset ?? ""}`;
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -62,26 +66,38 @@ export default async function SettingsPage({ params }: PageProps<"/w/[workspaceI
             <ImageIcon className="size-4" />
             空間封面
           </CardTitle>
-          <CardDescription>{isOwner ? "顯示在「我的收藏空間」列表，上傳後立即儲存。" : "只有擁有者可以更換封面。"}</CardDescription>
+          <CardDescription>{isOwner ? "顯示在「我的收藏空間」列表；點選插圖或上傳照片，都會立即儲存。" : "只有擁有者可以更換封面。"}</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-5">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={displayCover} alt="目前的空間封面" className="aspect-[3/1] w-full rounded-xl object-cover" />
           {isOwner ? (
-            <InstantImageField
-              bucket={STORAGE_BUCKETS.media}
-              prefix={storagePaths.workspaceCover(workspaceId)}
-              preset="cover"
-              initialPath={ctx.workspace.coverImagePath}
-              initialUrl={coverUrl}
-              label="空間封面"
-              aspectClassName="aspect-[3/1]"
-              save={setWorkspaceCover.bind(null, workspaceId)}
-            />
-          ) : coverUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={coverUrl} alt="空間封面" className="aspect-[3/1] w-full rounded-xl object-cover" />
-          ) : (
-            <p className="text-sm text-muted-foreground">尚未設定封面。</p>
-          )}
+            <>
+              <div className="space-y-2">
+                <p className="text-sm font-medium">選一張插圖</p>
+                <CoverPresetPicker
+                  key={coverKey}
+                  workspaceId={workspaceId}
+                  current={ctx.workspace.coverPreset}
+                  hasUploaded={Boolean(ctx.workspace.coverImagePath)}
+                />
+              </div>
+              <div className="space-y-2">
+                <p className="text-sm font-medium">或上傳自己的照片</p>
+                <InstantImageField
+                  key={coverKey}
+                  bucket={STORAGE_BUCKETS.media}
+                  prefix={storagePaths.workspaceCover(workspaceId)}
+                  preset="cover"
+                  initialPath={ctx.workspace.coverImagePath}
+                  initialUrl={coverUrl}
+                  label="空間封面"
+                  aspectClassName="aspect-[3/1]"
+                  save={setWorkspaceCover.bind(null, workspaceId)}
+                />
+              </div>
+            </>
+          ) : null}
         </CardContent>
       </Card>
 

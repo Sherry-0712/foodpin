@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { Logo } from "@/components/common/logo";
 import { PageHeader } from "@/components/common/page-header";
 import { InstantImageField } from "@/components/forms/instant-image-field";
+import { AvatarPresetPicker } from "@/components/presets/avatar-preset-picker";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { signOut } from "@/lib/actions/auth";
@@ -30,6 +31,7 @@ export default async function AccountPage() {
 
   const user = await getCurrentUser();
   if (!user) redirect(routes.login);
+  const avatarKey = `${user.avatarPath ?? ""}|${user.avatarPreset ?? ""}`;
 
   return (
     <div className="min-h-dvh">
@@ -46,19 +48,8 @@ export default async function AccountPage() {
         <PageHeader title="個人資料" />
         <Card>
           <CardHeader className="flex flex-row items-center gap-4">
-            <div className="w-24 shrink-0">
-              <InstantImageField
-                bucket={STORAGE_BUCKETS.avatars}
-                prefix={storagePaths.avatar(user.id)}
-                preset="avatar"
-                initialPath={user.avatarPath}
-                initialUrl={user.avatarUrl}
-                label="頭像"
-                aspectClassName="aspect-square rounded-full"
-                compact
-                save={setAvatar}
-              />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={user.avatarUrl} alt="目前的頭像" className="size-20 shrink-0 rounded-full object-cover ring-2 ring-border" />
             <div>
               <CardTitle>{user.displayName}</CardTitle>
               <CardDescription>{user.email}</CardDescription>
@@ -66,6 +57,32 @@ export default async function AccountPage() {
           </CardHeader>
           <CardContent>
             <ProfileForm displayName={user.displayName} email={user.email} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>頭像</CardTitle>
+            <CardDescription>點一下就會套用；也可以上傳自己的照片，照片會優先顯示。</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            <AvatarPresetPicker key={avatarKey} current={user.avatarPreset} hasUploaded={Boolean(user.avatarPath)} />
+            <div className="flex items-center gap-4">
+              <div className="w-24 shrink-0">
+                <InstantImageField
+                  key={avatarKey}
+                  bucket={STORAGE_BUCKETS.avatars}
+                  prefix={storagePaths.avatar(user.id)}
+                  preset="avatar"
+                  initialPath={user.avatarPath}
+                  initialUrl={user.uploadedAvatarUrl}
+                  label="頭像"
+                  aspectClassName="aspect-square rounded-full"
+                  compact
+                  save={setAvatar}
+                />
+              </div>
+              <p className="text-sm text-muted-foreground">上傳自己的照片（會自動裁成正方形並壓縮）。移除照片後會改回上面選的頭像。</p>
+            </div>
           </CardContent>
         </Card>
         <Card>
