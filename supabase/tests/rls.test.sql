@@ -185,6 +185,18 @@ select tests.throws($$insert into public.restaurants (workspace_id, name, source
   '同空間重複收藏同一支 Shorts 會被擋下', '23505');
 select tests.lives($$insert into public.restaurants (workspace_id, name, source_url) values ('aaaaaaaa-0000-4000-8000-00000000000a', '代碼相同但不同平台', 'https://www.instagram.com/reel/TESTyt0004/')$$,
   '不同平台的相同代碼不算重複');
+select tests.lives($$insert into public.restaurants (workspace_id, name, kind, cuisine_type, budget_min, budget_max, visit_duration, opening_hours) values ('aaaaaaaa-0000-4000-8000-00000000000a', '  象山步道 ', 'attraction', '步道', 0, 0, ' 1–2 小時 ', '全天開放')$$,
+  '成員可以新增景點');
+select tests.is((select kind || '|' || name || '|' || visit_duration from public.restaurants where name = '象山步道'), 'attraction|象山步道|1–2 小時',
+  '景點欄位會被正規化並保存');
+select tests.is((select kind from public.restaurants where name = '甜點小店'), 'restaurant',
+  '沒有指定種類時預設為餐廳');
+select tests.throws($$insert into public.restaurants (workspace_id, name, kind) values ('aaaaaaaa-0000-4000-8000-00000000000a', '奇怪種類', 'hotel')$$,
+  '不允許未定義的種類', '23514');
+select tests.is(tests.affected($$update public.restaurants set kind = 'restaurant' where name = '象山步道'$$), 1,
+  '成員可以修改種類');
+select tests.throws($$insert into public.restaurants (workspace_id, name, kind) values ('bbbbbbbb-0000-4000-8000-00000000000b', '塞景點到 B', 'attraction')$$,
+  '不能在沒加入的空間新增景點', '42501');
 select tests.is(tests.affected($$update public.restaurants set shared_notes = '週一公休' where id = 'c0000000-0000-4000-8000-000000000001'$$), 1,
   '成員可以編輯其他人新增的餐廳（共享資料）');
 select tests.is(tests.affected($$delete from public.restaurants where id = 'c0000000-0000-4000-8000-000000000001'$$), 0,
@@ -285,8 +297,8 @@ select tests.is((select count(*)::int from public.restaurants where workspace_id
 select tests.is((select status from public.accept_invitation('TASTYCREW2')), 'joined', 'dave 使用邀請碼加入空間 A');
 select tests.is((select role from public.workspace_members where user_id = auth.uid() and workspace_id = 'aaaaaaaa-0000-4000-8000-00000000000a'),
   'member', '透過邀請加入的角色為 member');
-select tests.is((select count(*)::int from public.restaurants where workspace_id = 'aaaaaaaa-0000-4000-8000-00000000000a'), 7,
-  '加入後立即看得到空間 A 的餐廳');
+select tests.is((select count(*)::int from public.restaurants where workspace_id = 'aaaaaaaa-0000-4000-8000-00000000000a'), 8,
+  '加入後立即看得到空間 A 的餐廳與景點');
 select tests.is((select status from public.accept_invitation('TASTYCREW2')), 'already_member', '已經是成員不能重複加入');
 
 reset role;

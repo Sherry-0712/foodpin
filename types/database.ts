@@ -146,6 +146,9 @@ export type Database = {
           created_at: string;
           created_by: string | null;
           cuisine_type: string | null;
+          kind: string;
+          visit_duration: string | null;
+          opening_hours: string | null;
           description: string | null;
           district: string | null;
           google_maps_url: string | null;
@@ -173,6 +176,9 @@ export type Database = {
           created_at?: string;
           created_by?: string | null;
           cuisine_type?: string | null;
+          kind?: string;
+          visit_duration?: string | null;
+          opening_hours?: string | null;
           description?: string | null;
           district?: string | null;
           google_maps_url?: string | null;
@@ -200,6 +206,9 @@ export type Database = {
           created_at?: string;
           created_by?: string | null;
           cuisine_type?: string | null;
+          kind?: string;
+          visit_duration?: string | null;
+          opening_hours?: string | null;
           description?: string | null;
           district?: string | null;
           google_maps_url?: string | null;
