@@ -9,6 +9,7 @@ import { ImageUploadField } from "@/components/forms/image-upload-field";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SuggestionInput } from "@/components/forms/suggestion-input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
@@ -70,8 +71,11 @@ export function RestaurantForm({
   tags,
   restaurant,
   coverUrl,
+  usedCuisines = [],
 }: {
   workspaceId: string;
+  /** 這個空間已用過的餐廳類型，建議按鈕會優先列出 */
+  usedCuisines?: string[];
   tags: TagRef[];
   /** 有值時為編輯模式 */
   restaurant?: RestaurantDetail;
@@ -173,6 +177,8 @@ export function RestaurantForm({
     const el = formRef.current?.elements.namedItem(name);
     if (!(el instanceof HTMLInputElement) || el.value.trim()) return false;
     el.value = String(value);
+    // 讓建議按鈕等監聽 input 事件的元件同步更新
+    el.dispatchEvent(new Event("input", { bubbles: true }));
     return true;
   }
 
@@ -187,7 +193,13 @@ export function RestaurantForm({
    * 依座標同時查詢地址與最近捷運站，各自完成就各自填入（只填空白欄位）。
    * 查詢結果與失敗原因會顯示在欄位下方。
    */
-  function lookupByCoords(latitude: number, longitude: number, prefix: string[] = []) {
+  function lookupByCoords(
+    latitude: number,
+    longitude: number,
+    prefix: string[] = [],
+    /** 縣市、行政區已經由其他來源填好時，不再覆寫 */
+    areaAlreadyFilled = false,
+  ) {
     setGeoMessage(null);
     startLookup(async () => {
       const notes = [...prefix];
@@ -199,7 +211,9 @@ export function RestaurantForm({
 
       if (addr.ok) {
         const d = addr.data;
-        if (d.city && !city) {
+        if (areaAlreadyFilled) {
+          // 略過縣市、行政區
+        } else if (d.city && !city) {
           setCity(d.city);
           filled.push("縣市");
           if (d.district && !district) {
@@ -274,7 +288,7 @@ export function RestaurantForm({
       return;
     }
 
-    // 手機分享的短網址：先請伺服器展開取得座標
+    // 手機分享的短網址：先請伺服器展開，取得座標與 Google 提供的地址
     if (isGoogleMapsShortLink(trimmed)) {
       setGeoMessage(null);
       startLookup(async () => {
@@ -283,20 +297,42 @@ export function RestaurantForm({
           setGeoMessage(
             r.reason === "unauthenticated"
               ? FAIL_TEXT.unauthenticated
-              : "無法展開這個分享連結。可以在電腦版 Google Maps 複製網址列的完整網址，或按右鍵複製座標貼到「緯度」",
+              : "無法展開這個分享連結，請稍後再試，或用「使用目前位置」",
           );
           return;
         }
+
+        // Google 提供的地址比用座標反查的更準確，先填入
+        const prefix: string[] = [];
+        if (r.address && fillIfEmpty("address", r.address)) prefix.push("地址");
+        if (r.city && !city) {
+          setCity(r.city);
+          prefix.push("縣市");
+          if (r.district && !district) {
+            setDistrict(r.district);
+            prefix.push("行政區");
+          }
+        }
+
         if (!r.coords) {
-          setGeoMessage("分享連結裡沒有座標資訊。可以在 Google Maps 對地點按右鍵複製座標，貼到「緯度」");
+          setGeoMessage(
+            (prefix.length ? `已從分享連結填入：${prefix.join("、")}。` : "") +
+              "這個連結沒有座標，也無法從地址推算位置。可以到店家時按「使用目前位置」，或在電腦版 Google Maps 對地點按右鍵複製座標貼到「緯度」。",
+          );
           return;
         }
-        const c = coordsEmpty ? r.coords : { lat: Number(lat), lng: Number(lng) };
         if (coordsEmpty) {
           setLat(String(r.coords.lat));
           setLng(String(r.coords.lng));
+          prefix.push(r.approximate ? "座標（依地址推算，可能有些微誤差）" : "座標");
         }
-        lookupByCoords(c.lat, c.lng, coordsEmpty ? ["已從分享連結填入座標"] : []);
+        const c = coordsEmpty ? r.coords : { lat: Number(lat), lng: Number(lng) };
+        lookupByCoords(
+          c.lat,
+          c.lng,
+          prefix.length ? [`已從分享連結填入：${prefix.join("、")}`] : [],
+          Boolean(r.city && !city),
+        );
       });
     }
   }
@@ -609,10 +645,13 @@ export function RestaurantForm({
               <Input id="nearestMrtStation" name="nearestMrtStation" maxLength={50} defaultValue={restaurant?.nearestMrtStation ?? ""} placeholder="例如：大安" />
             </Field>
             <Field label="捷運路線" htmlFor="mrtLine" errors={fe?.mrtLine}>
-              <Input id="mrtLine" name="mrtLine" list="mrt-lines" maxLength={50} defaultValue={restaurant?.mrtLine ?? ""} />
-              <datalist id="mrt-lines">
-                {MRT_LINE_SUGGESTIONS.map((l) => <option key={l} value={l} />)}
-              </datalist>
+              <SuggestionInput
+                id="mrtLine"
+                name="mrtLine"
+                maxLength={50}
+                defaultValue={restaurant?.mrtLine ?? ""}
+                suggestions={MRT_LINE_SUGGESTIONS}
+              />
             </Field>
             <Field label="步行（分鐘）" htmlFor="walkingMinutes" errors={fe?.walkingMinutes}>
               <Input id="walkingMinutes" name="walkingMinutes" type="number" inputMode="numeric" min={0} max={180} defaultValue={restaurant?.walkingMinutes ?? ""} />
@@ -624,10 +663,14 @@ export function RestaurantForm({
           <legend className="mb-2 text-sm font-semibold">餐廳資訊</legend>
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label="餐廳類型" htmlFor="cuisineType" errors={fe?.cuisineType}>
-              <Input id="cuisineType" name="cuisineType" list="cuisines" maxLength={50} defaultValue={restaurant?.cuisineType ?? ""} placeholder="例如：拉麵" />
-              <datalist id="cuisines">
-                {CUISINE_SUGGESTIONS.map((c) => <option key={c} value={c} />)}
-              </datalist>
+              <SuggestionInput
+                id="cuisineType"
+                name="cuisineType"
+                maxLength={50}
+                defaultValue={restaurant?.cuisineType ?? ""}
+                placeholder="例如：拉麵"
+                suggestions={[...usedCuisines, ...CUISINE_SUGGESTIONS]}
+              />
             </Field>
             <Field label="預算下限（元）" htmlFor="budgetMin" errors={fe?.budgetMin}>
               <Input id="budgetMin" name="budgetMin" type="number" inputMode="numeric" min={0} defaultValue={restaurant?.budgetMin ?? ""} />
