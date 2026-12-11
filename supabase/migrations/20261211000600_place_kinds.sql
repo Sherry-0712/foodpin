@@ -59,3 +59,6 @@ $$;
 -- 欄位層級權限：新增時可以選種類，之後可以修改（例如原本誤選成餐廳）
 grant insert (kind, visit_duration, opening_hours) on public.restaurants to authenticated;
 grant update (kind, visit_duration, opening_hours) on public.restaurants to authenticated;
+
+-- 讓 Supabase API 立即讀到新欄位
+notify pgrst, 'reload schema';
