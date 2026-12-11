@@ -7,6 +7,7 @@ export const routes = {
   forgotPassword: "/forgot-password",
   resetPassword: "/reset-password",
   workspaces: "/workspaces",
+  welcome: "/welcome",
   invite: (code: string) => `/invite/${encodeURIComponent(code)}`,
   workspace: (id: string) => `/w/${id}`,
   restaurants: (id: string) => `/w/${id}/restaurants`,
@@ -18,7 +19,7 @@ export const routes = {
   settings: (id: string) => `/w/${id}/settings`,
 } as const;
 
-const PROTECTED_PREFIXES = ["/w/", "/workspaces", "/account"];
+const PROTECTED_PREFIXES = ["/w/", "/workspaces", "/account", "/welcome"];
 
 export function isProtectedPath(pathname: string): boolean {
   return PROTECTED_PREFIXES.some(

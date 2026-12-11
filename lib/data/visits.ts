@@ -1,5 +1,6 @@
 import "server-only";
 
+import { resolveAvatarSrc } from "@/lib/constants/presets";
 import type { PlaceKind } from "@/lib/constants/restaurant";
 import { STORAGE_BUCKETS } from "@/lib/images/constants";
 import { signPaths } from "@/lib/storage/server";
@@ -36,12 +37,12 @@ type VisitRow = {
   photos: unknown;
   created_at: string;
   updated_at: string;
-  profile: { display_name: string; avatar_path: string | null } | null;
+  profile: { display_name: string; avatar_path: string | null; avatar_preset: string | null } | null;
   restaurant?: { name: string; kind: string } | null;
 };
 
 const VISIT_COLUMNS =
-  "id, restaurant_id, user_id, visit_date, rating, review, photos, created_at, updated_at, profile:profiles!restaurant_visits_user_id_fkey(display_name, avatar_path)";
+  "id, restaurant_id, user_id, visit_date, rating, review, photos, created_at, updated_at, profile:profiles!restaurant_visits_user_id_fkey(display_name, avatar_path, avatar_preset)";
 
 async function hydrate(rows: VisitRow[]): Promise<Visit[]> {
   const photoPaths = rows.flatMap((r) => photoPathsOf(r.photos));
@@ -54,7 +55,7 @@ async function hydrate(rows: VisitRow[]): Promise<Visit[]> {
     restaurantId: r.restaurant_id,
     userId: r.user_id,
     userName: r.profile?.display_name ?? "成員",
-    userAvatarUrl: avatarUrls.get(r.profile?.avatar_path ?? "") ?? null,
+    userAvatarUrl: resolveAvatarSrc(avatarUrls.get(r.profile?.avatar_path ?? ""), r.profile?.avatar_preset, r.user_id),
     visitDate: r.visit_date,
     rating: r.rating === null ? null : Number(r.rating),
     review: r.review,

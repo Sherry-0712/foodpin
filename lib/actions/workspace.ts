@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { isCoverPreset } from "@/lib/constants/presets";
 import { getDbErrorMessage } from "@/lib/database/errors";
 import { routes } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
@@ -30,6 +31,12 @@ export async function createWorkspace(_prev: ActionState, formData: FormData): P
     p_description: parsed.data.description ?? undefined,
   });
   if (error || !workspaceId) return actionError(getDbErrorMessage(error));
+
+  // 建立時選的預設封面；失敗不影響建立，之後可以在設定頁更換
+  const coverPreset = formText(formData, "coverPreset");
+  if (isCoverPreset(coverPreset)) {
+    await supabase.from("workspaces").update({ cover_preset: coverPreset }).eq("id", workspaceId);
+  }
 
   revalidatePath(routes.workspaces);
   redirect(routes.workspace(workspaceId));

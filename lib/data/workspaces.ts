@@ -3,6 +3,7 @@ import "server-only";
 import { cache } from "react";
 
 import type { WorkspaceRole } from "@/lib/constants/restaurant";
+import { resolveAvatarSrc } from "@/lib/constants/presets";
 import { STORAGE_BUCKETS } from "@/lib/images/constants";
 import { signPaths } from "@/lib/storage/server";
 import { createClient } from "@/lib/supabase/server";
@@ -14,6 +15,7 @@ export type WorkspaceSummary = {
   name: string;
   description: string | null;
   coverImagePath: string | null;
+  coverPreset: string | null;
   role: WorkspaceRole;
   memberCount: number;
   restaurantCount: number;
@@ -29,7 +31,7 @@ export const getMyWorkspaces = cache(async (): Promise<WorkspaceSummary[]> => {
   const { data, error } = await supabase
     .from("workspace_members")
     .select(
-      "role, joined_at, workspace:workspaces!inner(id, name, description, cover_image_path, members:workspace_members(count), restaurants(count))",
+      "role, joined_at, workspace:workspaces!inner(id, name, description, cover_image_path, cover_preset, members:workspace_members(count), restaurants(count))",
     )
     .eq("user_id", user.id)
     .order("joined_at", { ascending: true });
@@ -41,6 +43,7 @@ export const getMyWorkspaces = cache(async (): Promise<WorkspaceSummary[]> => {
     name: row.workspace.name,
     description: row.workspace.description,
     coverImagePath: row.workspace.cover_image_path,
+    coverPreset: row.workspace.cover_preset,
     role: row.role as WorkspaceRole,
     memberCount: row.workspace.members[0]?.count ?? 0,
     restaurantCount: row.workspace.restaurants[0]?.count ?? 0,
@@ -54,6 +57,7 @@ export type WorkspaceContext = {
     name: string;
     description: string | null;
     coverImagePath: string | null;
+    coverPreset: string | null;
     maxMembers: number;
     createdAt: string;
   };
@@ -73,7 +77,7 @@ export const getWorkspaceContext = cache(
 
     const { data, error } = await supabase
       .from("workspace_members")
-      .select("role, workspace:workspaces!inner(id, name, description, cover_image_path, max_members, created_at)")
+      .select("role, workspace:workspaces!inner(id, name, description, cover_image_path, cover_preset, max_members, created_at)")
       .eq("workspace_id", workspaceId)
       .eq("user_id", user.id)
       .maybeSingle();
@@ -87,6 +91,7 @@ export const getWorkspaceContext = cache(
         name: data.workspace.name,
         description: data.workspace.description,
         coverImagePath: data.workspace.cover_image_path,
+        coverPreset: data.workspace.cover_preset,
         maxMembers: data.workspace.max_members,
         createdAt: data.workspace.created_at,
       },
@@ -103,7 +108,8 @@ export type WorkspaceMember = {
   joinedAt: string;
   displayName: string;
   avatarPath: string | null;
-  avatarUrl: string | null;
+  /** 顯示用頭像（上傳照片 → 預設頭像 → 自動分配） */
+  avatarUrl: string;
 };
 
 const ROLE_ORDER: Record<WorkspaceRole, number> = { owner: 0, admin: 1, member: 2 };
@@ -112,7 +118,7 @@ export const getWorkspaceMembers = cache(async function getWorkspaceMembers(work
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("workspace_members")
-    .select("id, user_id, role, joined_at, profile:profiles!workspace_members_user_id_fkey(display_name, avatar_path)")
+    .select("id, user_id, role, joined_at, profile:profiles!workspace_members_user_id_fkey(display_name, avatar_path, avatar_preset)")
     .eq("workspace_id", workspaceId)
     .order("joined_at", { ascending: true });
 
@@ -127,7 +133,7 @@ export const getWorkspaceMembers = cache(async function getWorkspaceMembers(work
       joinedAt: m.joined_at,
       displayName: m.profile?.display_name ?? "成員",
       avatarPath: m.profile?.avatar_path ?? null,
-      avatarUrl: avatars.get(m.profile?.avatar_path ?? "") ?? null,
+      avatarUrl: resolveAvatarSrc(avatars.get(m.profile?.avatar_path ?? ""), m.profile?.avatar_preset, m.user_id),
     }))
     .sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role]);
 });
