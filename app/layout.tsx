@@ -1,15 +1,27 @@
 import type { Metadata, Viewport } from "next";
 
 import { Toaster } from "@/components/ui/sonner";
+import { BRAND } from "@/lib/constants/brand";
+import { siteUrl } from "@/lib/env";
 
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "FoodPin — 一起收藏，約好一起吃",
-    template: "%s｜FoodPin",
+    default: `${BRAND.name} ${BRAND.englishName} — ${BRAND.tagline}`,
+    template: `%s｜${BRAND.name}`,
   },
-  description: "和朋友一起收藏 IG Reels 餐廳、查看美食地圖、記錄用餐心得。",
+  description: BRAND.description,
+  applicationName: BRAND.name,
+  metadataBase: new URL(siteUrl),
+  openGraph: {
+    siteName: `${BRAND.name} ${BRAND.englishName}`,
+    title: `${BRAND.name} ${BRAND.englishName} — ${BRAND.tagline}`,
+    description: BRAND.description,
+    locale: "zh_TW",
+    type: "website",
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

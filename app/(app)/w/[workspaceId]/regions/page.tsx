@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, MapPinned } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
@@ -26,7 +26,7 @@ export default async function RegionsPage({ params }: PageProps<"/w/[workspaceId
       <PageHeader title="地區分類" description="依縣市與行政區瀏覽收藏，數量依實際收藏即時計算。" />
 
       {!ctx.preview && total === 0 ? (
-        <EmptyState icon={MapPinned} title="還沒有收藏任何餐廳" description="新增餐廳時選擇縣市與行政區，就會出現在這裡。" />
+        <EmptyState illustration="location" title="還沒有任何收藏" description="新增收藏時選擇縣市與行政區，就會出現在這裡。" />
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {groups.map(({ group, count, cities }) => {

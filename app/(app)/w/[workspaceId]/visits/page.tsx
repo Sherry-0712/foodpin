@@ -76,7 +76,7 @@ export default async function VisitsPage({ params, searchParams }: PageProps<"/w
 
       {visits.length === 0 ? (
         <EmptyState
-          icon={CalendarCheck}
+          illustration="visits"
           title={who === "me" ? "你還沒有任何紀錄" : "還沒有任何紀錄"}
           description="到餐廳或景點頁面按「我吃過了／我去過了，寫紀錄」，記下日期、評分、心得和照片。"
           action={

@@ -26,7 +26,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <AuthCard
       title="歡迎回來"
-      description={safeNext.startsWith("/invite/") ? "登入後即可加入朋友的收藏空間" : "登入後繼續和朋友一起收藏餐廳"}
+      description={safeNext.startsWith("/invite/") ? "登入後即可加入朋友的收藏空間" : "登入後繼續和朋友一起收藏餐廳與景點"}
       footer={
         <>
           還沒有帳號？{" "}

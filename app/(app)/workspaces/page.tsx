@@ -72,9 +72,9 @@ export default async function WorkspacesPage({ searchParams }: PageProps<"/works
 
         {workspaces.length === 0 ? (
           <EmptyState
-            icon={LayoutGrid}
+            illustration="collection"
             title={user ? `嗨 ${user.displayName}，還沒有收藏空間` : "還沒有收藏空間"}
-            description="建立一個自己的美食收藏，或用朋友給的邀請碼加入他們的空間。"
+            description="建立一個自己的收藏空間，或用朋友給的邀請碼加入他們的空間。"
             action={
               <CreateWorkspaceDialog
                 trigger={

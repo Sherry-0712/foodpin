@@ -6,7 +6,6 @@ import {
   Clapperboard,
   ExternalLink,
   MapPin,
-  MapPinOff,
   Navigation,
   Pencil,
   Clock,
@@ -16,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { CoverImage } from "@/components/common/cover-image";
+import { EMPTY_ILLUSTRATIONS } from "@/components/common/empty-state";
 import { RestaurantMap } from "@/components/map/restaurant-map";
 import { NoticeToast } from "@/components/common/notice-toast";
 import { RealtimeRefresh } from "@/components/common/realtime-refresh";
@@ -112,7 +112,7 @@ export default async function RestaurantDetailPage({
       </div>
 
       <div className="overflow-hidden rounded-2xl border bg-card">
-        <CoverImage src={coverUrl} alt={r.name} className="aspect-[16/9] w-full sm:aspect-[21/9]" iconClassName="size-12" />
+        <CoverImage src={coverUrl} alt={r.name} kind={r.kind} className="aspect-[16/9] w-full sm:aspect-[21/9]" iconClassName="size-12" />
         <div className="space-y-4 p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-1.5">
@@ -231,7 +231,8 @@ export default async function RestaurantDetailPage({
               </div>
             ) : (
               <div className="space-y-3 rounded-xl border border-dashed p-5 text-center">
-                <MapPinOff className="mx-auto size-6 text-muted-foreground" />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={EMPTY_ILLUSTRATIONS.location} alt="" aria-hidden width={480} height={480} className="mx-auto size-28 mix-blend-multiply" />
                 <p className="text-sm text-muted-foreground">還沒有座標，所以不會出現在地圖上。</p>
                 <Button asChild variant="outline" size="sm">
                   <Link href={`${editHref}#latitude`}>補充位置</Link>

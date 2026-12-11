@@ -145,7 +145,7 @@ export default async function DashboardPage({ params }: PageProps<"/w/[workspace
           <CardContent>
             {recent.length === 0 ? (
               <EmptyState
-                icon={UtensilsCrossed}
+                illustration="collection"
                 title="還沒有任何收藏"
                 description="貼上一則 IG Reels，開始收藏想去的餐廳和景點。"
                 className="border-0 bg-transparent py-8"
@@ -163,7 +163,7 @@ export default async function DashboardPage({ params }: PageProps<"/w/[workspace
                 {recent.map((r) => (
                   <li key={r.id}>
                     <Link href={detailHref(r.id)} className="flex items-center gap-3 rounded-xl p-2 hover:bg-accent/40">
-                      <CoverImage src={resolveCoverUrl(r.coverImagePath, r.sourceUrl, covers)} alt={r.name} className="size-14 shrink-0 rounded-lg" iconClassName="size-5" />
+                      <CoverImage src={resolveCoverUrl(r.coverImagePath, r.sourceUrl, covers)} alt={r.name} kind={r.kind} className="size-14 shrink-0 rounded-lg" iconClassName="size-5" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-medium">{r.name}</p>
                         <p className="truncate text-xs text-muted-foreground">

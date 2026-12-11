@@ -74,7 +74,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[code]">
     const next = encodeURIComponent(invitePath);
     return (
       <Shell>
-        <AuthCard title="你收到一個收藏空間邀請" description="登入或建立帳號後，就能加入朋友的美食收藏。">
+        <AuthCard title="你收到一個收藏空間邀請" description="登入或建立帳號後，就能加入朋友的共同收藏。">
           <div className="space-y-3">
             <div className="flex items-center justify-center py-2">
               <div className="flex size-14 items-center justify-center rounded-full bg-accent text-accent-foreground">
@@ -120,7 +120,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[code]">
 
   return (
     <Shell>
-      <AuthCard title="加入收藏空間" description="朋友邀請你一起收藏餐廳">
+      <AuthCard title="加入收藏空間" description="朋友邀請你一起收藏餐廳與景點">
         <div className="space-y-5">
           <div className="rounded-xl bg-muted/60 p-4 text-center">
             <div className="mx-auto mb-3 flex size-14 items-center justify-center rounded-xl bg-accent text-2xl font-semibold text-accent-foreground">

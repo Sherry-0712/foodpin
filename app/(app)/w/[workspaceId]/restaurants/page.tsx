@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Map as MapIcon, Plus, SearchX, UtensilsCrossed } from "lucide-react";
+import { Map as MapIcon, Plus, UtensilsCrossed } from "lucide-react";
 
 import { EmptyState } from "@/components/common/empty-state";
 import { NoticeToast } from "@/components/common/notice-toast";
@@ -86,7 +86,7 @@ export default async function RestaurantsPage({ params, searchParams }: PageProp
 
       {total === 0 ? (
         <EmptyState
-          icon={UtensilsCrossed}
+          illustration="collection"
           title="還沒有任何收藏"
           description="貼上一則 IG Reels 或輸入名稱，收藏餐廳或景點，新增後所有成員都能立即看到。"
           action={
@@ -110,7 +110,7 @@ export default async function RestaurantsPage({ params, searchParams }: PageProp
           />
 
           {items.length === 0 ? (
-            <EmptyState icon={SearchX} title={`沒有符合條件的${noun}`} description="試試其他關鍵字，或清除部分篩選條件。" />
+            <EmptyState illustration="search" title={`沒有符合條件的${noun}`} description="試試其他關鍵字，或清除部分篩選條件。" />
           ) : (
             <SelectableRestaurantList
               items={items}
