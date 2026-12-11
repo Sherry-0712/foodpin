@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Heart, Users } from "lucide-react";
 
 import type { WorkspaceSummary } from "@/lib/data/workspaces";
+import { resolveCoverSrc } from "@/lib/constants/presets";
 import { routes } from "@/lib/routes";
 
 import { RoleBadge } from "./role-badge";
@@ -28,7 +29,7 @@ export function WorkspaceCard({ workspace, coverUrl }: { workspace: WorkspaceSum
     >
       <div
         className={`flex h-28 items-end bg-gradient-to-br bg-cover bg-center p-4 ${toneOf(workspace.id)}`}
-        style={{ backgroundImage: `url("${coverUrl || "/images/cover-workspace.webp"}")` }}
+        style={{ backgroundImage: `url("${resolveCoverSrc(coverUrl, workspace.coverPreset, workspace.id)}")` }}
       >
         <span className="flex size-12 items-center justify-center rounded-xl bg-card/90 text-xl font-semibold text-foreground shadow-xs">
           {workspace.name.charAt(0)}
