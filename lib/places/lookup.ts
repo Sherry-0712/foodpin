@@ -122,3 +122,52 @@ out body;`);
     },
   };
 }
+
+const NOMINATIM_SEARCH = "https://nominatim.openstreetmap.org/search";
+
+/**
+ * 依地址推算座標（Nominatim 搜尋）。
+ * 先用完整地址，找不到再依序去掉樓層、門牌；兩次查詢間隔 1.1 秒以符合使用規範。
+ * 回傳的 precision 表示用到哪一種寫法：exact（完整地址）或 street（只到路／巷）。
+ */
+export async function geocodeAddress(
+  variants: string[],
+): Promise<LookupResult<{ lat: number; lng: number; precision: "exact" | "street" } | null>> {
+  let lastFailure: LookupFailure | null = null;
+  for (let i = 0; i < variants.length && i < 3; i++) {
+    if (i > 0) await new Promise((r) => setTimeout(r, 1100));
+    const url = new URL(NOMINATIM_SEARCH);
+    url.search = new URLSearchParams({
+      q: variants[i],
+      format: "jsonv2",
+      countrycodes: "tw",
+      limit: "1",
+      "accept-language": "zh-TW",
+    }).toString();
+    try {
+      const res = await fetch(url, {
+        headers: { "user-agent": USER_AGENT, referer: siteUrl, accept: "application/json" },
+        signal: AbortSignal.timeout(7000),
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        console.warn(`[places] Nominatim search HTTP ${res.status}`);
+        lastFailure = "unavailable";
+        continue;
+      }
+      const list = (await res.json()) as { lat: string; lon: string }[];
+      const hit = list[0];
+      if (hit) {
+        const lat = Number(hit.lat);
+        const lng = Number(hit.lon);
+        if (Number.isFinite(lat) && Number.isFinite(lng)) {
+          return { ok: true, data: { lat, lng, precision: i === 0 ? "exact" : "street" } };
+        }
+      }
+    } catch (e) {
+      console.warn(`[places] Nominatim search 失敗：${e instanceof Error ? e.message : e}`);
+      lastFailure = failureOf(e);
+    }
+  }
+  return lastFailure ? { ok: false, reason: lastFailure } : { ok: true, data: null };
+}

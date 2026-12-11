@@ -140,3 +140,63 @@ export function placeNameFromGoogleMapsUrl(url: string): string | null {
     return null;
   }
 }
+
+/** 整理 Google 提供的地址文字：去掉郵遞區號、「台灣」字樣與多餘空白 */
+export function cleanTaiwanAddress(text: string): string | null {
+  let s = toTai(text.trim())
+    .replace(/^(台灣|中華民國)\s*/, "")
+    .replace(/^\d{3,6}\s*/, "")
+    .replace(/^(台灣|中華民國)\s*/, "")
+    .replace(/\s+/g, "");
+  s = s.replace(/[,，]+$/, "");
+  return s || null;
+}
+
+/** 看起來像台灣地址（含縣市，或含路／街／號） */
+export function looksLikeTaiwanAddress(text: string): boolean {
+  return /(市|縣).*(區|鄉|鎮|市|路|街|道|巷|號)/.test(text) || /(路|街|大道).*號/.test(text);
+}
+
+/** 從地址取出縣市與行政區，例如「台北市中山區南京西路…」→ 台北市、中山區 */
+export function parseTaiwanAddress(text: string): { city: string | null; district: string | null } {
+  const s = toTai(text);
+  const m = s.match(/^(.{2}[市縣])(.{1,3}?[區鄉鎮市])/);
+  if (m) return { city: m[1], district: m[2] };
+  const c = s.match(/^(.{2}[市縣])/);
+  return { city: c?.[1] ?? null, district: null };
+}
+
+/**
+ * 手機 Google Maps App 的分享連結展開後，常常是「?q=店名, 地址」而沒有座標。
+ * 從網址取出店名與地址文字（只解析網址，不讀取網頁內容）。
+ */
+export function placeTextFromGoogleMapsUrl(url: string): { name: string | null; address: string | null } {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return { name: null, address: null };
+  }
+  const q = parsed.searchParams.get("q") ?? parsed.searchParams.get("query");
+  const placeSegment = placeNameFromGoogleMapsUrl(url);
+  const raw = (q ?? placeSegment ?? "").trim();
+  if (!raw || /^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?$/.test(raw)) return { name: null, address: null };
+
+  const parts = raw.split(/\s*[,，]\s*/).filter(Boolean);
+  if (parts.length === 1) {
+    return looksLikeTaiwanAddress(parts[0])
+      ? { name: null, address: cleanTaiwanAddress(parts[0]) }
+      : { name: parts[0], address: null };
+  }
+  // 「店名, 地址」：找出第一段看起來像地址的部分
+  const addrIndex = parts.findIndex((p, i) => i > 0 && looksLikeTaiwanAddress(cleanTaiwanAddress(p) ?? ""));
+  if (addrIndex === -1) return { name: parts[0], address: null };
+  return { name: parts.slice(0, addrIndex).join(" "), address: cleanTaiwanAddress(parts.slice(addrIndex).join("")) };
+}
+
+/** 地址推算座標時的備用寫法：去掉樓層、再去掉門牌（Nominatim 對台灣門牌的資料較少） */
+export function addressQueryVariants(address: string): string[] {
+  const noFloor = address.replace(/(\d+|[一二三四五六七八九十]+|B\d+)樓.*$/, "").replace(/之\d+$/, "");
+  const noNumber = noFloor.replace(/\d+(-\d+)?號.*$/, "");
+  return [...new Set([address, noFloor, noNumber].filter((s) => s.length >= 4))];
+}
