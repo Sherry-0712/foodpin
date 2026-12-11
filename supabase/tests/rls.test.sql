@@ -113,6 +113,10 @@ select tests.is((select city from public.restaurants where id = 'c0000000-0000-4
   '「臺北市」自動統一為「台北市」');
 select tests.is(tests.affected($$update public.workspaces set name = '大學朋友美食團 ✨' where id = 'aaaaaaaa-0000-4000-8000-00000000000a'$$), 1,
   '擁有者可以修改空間名稱');
+select tests.is(tests.affected($$update public.workspaces set cover_preset = 'picnic' where id = 'aaaaaaaa-0000-4000-8000-00000000000a'$$), 1,
+  '擁有者可以選預設封面');
+select tests.throws($$update public.workspaces set cover_preset = 'nope' where id = 'aaaaaaaa-0000-4000-8000-00000000000a'$$,
+  '不接受未定義的預設封面', '23514');
 select tests.is(tests.affected($$update public.workspace_members set role = 'admin' where user_id = '33333333-3333-4333-8333-333333333333'$$), 1,
   '擁有者可以變更成員角色');
 select tests.is(tests.affected($$update public.workspace_members set role = 'member' where user_id = '33333333-3333-4333-8333-333333333333'$$), 1,
@@ -139,6 +143,8 @@ select tests.throws($$insert into public.restaurants (workspace_id, name, create
   '不能冒用他人身份新增餐廳（created_by 不可指定）', '42501');
 select tests.is(tests.affected($$update public.workspaces set name = 'bob 改的' where id = 'aaaaaaaa-0000-4000-8000-00000000000a'$$), 0,
   '管理員不能修改空間名稱（僅擁有者）');
+select tests.is(tests.affected($$update public.workspaces set cover_preset = 'cafe' where id = 'aaaaaaaa-0000-4000-8000-00000000000a'$$), 0,
+  '管理員不能更換空間封面（僅擁有者）');
 select tests.is(tests.affected($$update public.workspace_members set role = 'admin' where user_id = '33333333-3333-4333-8333-333333333333'$$), 0,
   '管理員不能變更角色');
 select tests.is(tests.affected($$delete from public.workspace_members where user_id = '33333333-3333-4333-8333-333333333333'$$), 0,
@@ -248,6 +254,12 @@ select tests.is(tests.affected($$update public.profiles set display_name = 'hack
   '不能修改其他人的 profile');
 select tests.is(tests.affected($$update public.profiles set display_name = 'Carol 🍰' where id = auth.uid()$$), 1,
   '可以修改自己的顯示名稱');
+select tests.is(tests.affected($$update public.profiles set avatar_preset = 'panda' where id = auth.uid()$$), 1,
+  '可以選自己的預設頭像');
+select tests.is(tests.affected($$update public.profiles set avatar_preset = 'fox' where id = '11111111-1111-4111-8111-111111111111'$$), 0,
+  '不能改別人的頭像');
+select tests.throws($$update public.profiles set avatar_preset = 'dragon' where id = auth.uid()$$,
+  '不接受未定義的預設頭像', '23514');
 select tests.is(tests.affected($$delete from public.restaurant_visits where review like 'carol-test%'$$), 1,
   '可以刪除自己的紀錄');
 

@@ -25,6 +25,7 @@ export type Database = {
       profiles: {
         Row: {
           avatar_path: string | null;
+          avatar_preset: string | null;
           created_at: string;
           display_name: string;
           id: string;
@@ -32,6 +33,7 @@ export type Database = {
         };
         Insert: {
           avatar_path?: string | null;
+          avatar_preset?: string | null;
           created_at?: string;
           display_name: string;
           id: string;
@@ -39,6 +41,7 @@ export type Database = {
         };
         Update: {
           avatar_path?: string | null;
+          avatar_preset?: string | null;
           created_at?: string;
           display_name?: string;
           id?: string;
@@ -369,6 +372,7 @@ export type Database = {
       workspaces: {
         Row: {
           cover_image_path: string | null;
+          cover_preset: string | null;
           created_at: string;
           created_by: string | null;
           description: string | null;
@@ -379,6 +383,7 @@ export type Database = {
         };
         Insert: {
           cover_image_path?: string | null;
+          cover_preset?: string | null;
           created_at?: string;
           created_by?: string | null;
           description?: string | null;
@@ -389,6 +394,7 @@ export type Database = {
         };
         Update: {
           cover_image_path?: string | null;
+          cover_preset?: string | null;
           created_at?: string;
           created_by?: string | null;
           description?: string | null;
