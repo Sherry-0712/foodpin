@@ -21,10 +21,15 @@ import {
 } from "@/lib/actions/restaurants";
 import { ALL_CITIES, DISTRICTS } from "@/lib/constants/regions";
 import {
+  ATTRACTION_TYPE_SUGGESTIONS,
   CUISINE_SUGGESTIONS,
   MRT_LINE_SUGGESTIONS,
-  RESTAURANT_STATUS_META,
+  PLACE_KIND_META,
   RESTAURANT_STATUSES,
+  VISIT_DURATION_SUGGESTIONS,
+  statusLabel,
+  type PlaceKind,
+  type RestaurantStatus,
 } from "@/lib/constants/restaurant";
 import type { DuplicateCandidate, RestaurantDetail, TagRef } from "@/lib/data/restaurants";
 import { STORAGE_BUCKETS, storagePaths } from "@/lib/images/constants";
@@ -36,8 +41,9 @@ import { cn } from "@/lib/utils";
 import { extractCoordsFromGoogleMapsUrl, isGoogleMapsShortLink, parseCoordPair } from "@/lib/validation/restaurant";
 
 import { DuplicateNotice } from "./duplicate-notice";
+import { PlaceKindIcon } from "./place-kind-icon";
 
-const STEPS = ["影片連結", "餐廳名稱", "詳細資訊", "確認儲存"] as const;
+const STEPS = ["影片連結", "名稱", "詳細資訊", "確認儲存"] as const;
 
 /** 各欄位所在的步驟（伺服器回傳錯誤時跳到對應步驟） */
 const FIELD_STEP: Record<string, number> = { sourceUrl: 0, name: 1, coverImagePath: 1 };
@@ -71,11 +77,14 @@ export function RestaurantForm({
   tags,
   restaurant,
   coverUrl,
-  usedCuisines = [],
+  usedCuisines,
+  initialKind = "restaurant",
 }: {
   workspaceId: string;
-  /** 這個空間已用過的餐廳類型，建議按鈕會優先列出 */
-  usedCuisines?: string[];
+  /** 這個空間已用過的類型（依種類分開），建議按鈕會優先列出 */
+  usedCuisines?: Record<PlaceKind, string[]>;
+  /** 新增模式的預設種類（例如從「景點」分頁按新增） */
+  initialKind?: PlaceKind;
   tags: TagRef[];
   /** 有值時為編輯模式 */
   restaurant?: RestaurantDetail;
@@ -96,6 +105,9 @@ export function RestaurantForm({
   // 受控欄位（需要連動或在確認頁顯示）
   const [sourceUrl, setSourceUrl] = useState(restaurant?.sourceUrl ?? "");
   const [name, setName] = useState(restaurant?.name ?? "");
+  const [kind, setKind] = useState<PlaceKind>(restaurant?.kind ?? initialKind);
+  const kindMeta = PLACE_KIND_META[kind];
+  const kindLabel = kindMeta.label;
   const [city, setCity] = useState(restaurant?.city ?? "");
   const [district, setDistrict] = useState(restaurant?.district ?? "");
   const [lat, setLat] = useState(restaurant?.latitude?.toString() ?? "");
@@ -157,7 +169,7 @@ export function RestaurantForm({
     }
     if (step === 1) {
       if (!name.trim()) {
-        setStepError("請輸入餐廳名稱");
+        setStepError(`請輸入${kindLabel}名稱`);
         return;
       }
       return runDuplicateCheck(() => setStep(2), { name });
@@ -390,6 +402,7 @@ export function RestaurantForm({
         </>
       ) : null}
       <input type="hidden" name="confirmDuplicate" value={confirmDuplicate ? "1" : ""} />
+      <input type="hidden" name="kind" value={kind} />
 
       {!isEdit ? (
         <ol className="grid grid-cols-4 gap-2" aria-label="新增步驟">
@@ -426,6 +439,34 @@ export function RestaurantForm({
             </label>
           ) : null}
         </DuplicateNotice>
+      ) : null}
+
+      {/* 種類：新增時在第一步選，編輯時一直顯示 */}
+      {isEdit || step === 0 ? (
+        <div className="space-y-2">
+          <Label>要收藏的是</Label>
+          <div role="radiogroup" aria-label="收藏種類" className="grid grid-cols-2 gap-2">
+            {(Object.keys(PLACE_KIND_META) as PlaceKind[]).map((k) => {
+              const on = kind === k;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => setKind(k)}
+                  className={cn(
+                    "flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition-colors",
+                    on ? "border-primary bg-primary/10 text-foreground ring-1 ring-primary" : "bg-card text-muted-foreground hover:bg-accent",
+                  )}
+                >
+                  <PlaceKindIcon kind={k} className="size-4" />
+                  {PLACE_KIND_META[k].label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       ) : null}
 
       {/* Step 1：影片／貼文連結 */}
@@ -479,11 +520,11 @@ export function RestaurantForm({
       <section className={cn("space-y-4", !show(1) && "hidden")}>
         {!isEdit ? (
           <div className="space-y-1">
-            <h2 className="text-lg font-semibold">這間餐廳叫什麼？</h2>
+            <h2 className="text-lg font-semibold">{kind === "attraction" ? "這個景點叫什麼？" : "這間餐廳叫什麼？"}</h2>
             <p className="text-sm text-muted-foreground">可以順便上傳一張照片，例如影片的截圖。</p>
           </div>
         ) : null}
-        <Field label="餐廳名稱（必填）" htmlFor="name" errors={fe?.name}>
+        <Field label={`${kindLabel}名稱（必填）`} htmlFor="name" errors={fe?.name}>
           <Input
             id="name"
             name="name"
@@ -499,14 +540,14 @@ export function RestaurantForm({
           />
         </Field>
         <div className="space-y-2">
-          <Label>餐廳照片</Label>
+          <Label>{kindLabel}照片</Label>
           <ImageUploadField
             name="coverImagePath"
             bucket={STORAGE_BUCKETS.media}
             prefix={storagePaths.restaurantCover(workspaceId)}
             initialPath={restaurant?.coverImagePath}
             initialUrl={restaurant?.coverImagePath ? coverUrl : null}
-            label="餐廳照片"
+            label={`${kindLabel}照片`}
             onChange={(path) => setHasUploadedCover(Boolean(path))}
           />
           {youtubeThumb && !hasUploadedCover ? (
@@ -633,7 +674,7 @@ export function RestaurantForm({
             ) : null}
           </div>
           <p className="text-xs text-muted-foreground">
-            有座標的餐廳才會出現在美食地圖上；沒有座標也可以先收藏，之後再補。
+            有座標的收藏才會出現在地圖上；沒有座標也可以先收藏，之後再補。
             小技巧：在 Google Maps 對著地點按右鍵，點選最上方的座標即可複製，再整串貼到「緯度」。
           </p>
         </fieldset>
@@ -660,29 +701,55 @@ export function RestaurantForm({
         </fieldset>
 
         <fieldset className="space-y-4">
-          <legend className="mb-2 text-sm font-semibold">餐廳資訊</legend>
+          <legend className="mb-2 text-sm font-semibold">{kindLabel}資訊</legend>
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="餐廳類型" htmlFor="cuisineType" errors={fe?.cuisineType}>
+            <Field label={kindMeta.typeLabel} htmlFor="cuisineType" errors={fe?.cuisineType}>
               <SuggestionInput
                 id="cuisineType"
                 name="cuisineType"
                 maxLength={50}
                 defaultValue={restaurant?.cuisineType ?? ""}
-                placeholder="例如：拉麵"
-                suggestions={[...usedCuisines, ...CUISINE_SUGGESTIONS]}
+                placeholder={kindMeta.typePlaceholder}
+                suggestions={[
+                  ...(usedCuisines?.[kind] ?? []),
+                  ...(kind === "attraction" ? ATTRACTION_TYPE_SUGGESTIONS : CUISINE_SUGGESTIONS),
+                ]}
               />
             </Field>
-            <Field label="預算下限（元）" htmlFor="budgetMin" errors={fe?.budgetMin}>
+            <Field label={`${kindMeta.costLabel}下限（元）`} htmlFor="budgetMin" errors={fe?.budgetMin} hint={kindMeta.costHint}>
               <Input id="budgetMin" name="budgetMin" type="number" inputMode="numeric" min={0} defaultValue={restaurant?.budgetMin ?? ""} />
             </Field>
-            <Field label="預算上限（元）" htmlFor="budgetMax" errors={fe?.budgetMax}>
+            <Field label={`${kindMeta.costLabel}上限（元）`} htmlFor="budgetMax" errors={fe?.budgetMax}>
               <Input id="budgetMax" name="budgetMax" type="number" inputMode="numeric" min={0} defaultValue={restaurant?.budgetMax ?? ""} />
+            </Field>
+          </div>
+          <div className={cn("grid gap-4", kind === "attraction" && "sm:grid-cols-2")}>
+            {kind === "attraction" ? (
+              <Field label="建議停留時間" htmlFor="visitDuration" errors={fe?.visitDuration}>
+                <SuggestionInput
+                  id="visitDuration"
+                  name="visitDuration"
+                  maxLength={50}
+                  defaultValue={restaurant?.visitDuration ?? ""}
+                  placeholder="例如：1–2 小時"
+                  suggestions={VISIT_DURATION_SUGGESTIONS}
+                />
+              </Field>
+            ) : null}
+            <Field label={kind === "attraction" ? "開放時間" : "營業時間"} htmlFor="openingHours" errors={fe?.openingHours}>
+              <Input
+                id="openingHours"
+                name="openingHours"
+                maxLength={300}
+                defaultValue={restaurant?.openingHours ?? ""}
+                placeholder={kind === "attraction" ? "例如：09:00–17:00，週一休館" : "例如：11:30–21:00，週二公休"}
+              />
             </Field>
           </div>
           <Field label="收藏狀態" htmlFor="status" errors={fe?.status}>
             <NativeSelect id="status" name="status" value={status} onChange={(e) => setStatus(e.target.value)}>
               {RESTAURANT_STATUSES.map((s) => (
-                <option key={s} value={s}>{RESTAURANT_STATUS_META[s].label}</option>
+                <option key={s} value={s}>{statusLabel(s, kind)}</option>
               ))}
             </NativeSelect>
           </Field>
@@ -721,10 +788,10 @@ export function RestaurantForm({
             )}
             <FieldError errors={fe?.tagIds} />
           </div>
-          <Field label="介紹" htmlFor="description" errors={fe?.description} hint="例如招牌菜、營業時間、要不要訂位">
+          <Field label="介紹" htmlFor="description" errors={fe?.description} hint={kind === "attraction" ? "例如必看重點、交通方式、適合的季節" : "例如招牌菜、要不要訂位"}>
             <Textarea id="description" name="description" maxLength={2000} rows={3} defaultValue={restaurant?.description ?? ""} />
           </Field>
-          <Field label="共同備註" htmlFor="sharedNotes" errors={fe?.sharedNotes} hint="所有成員都看得到、都可以編輯；個人心得請寫在用餐紀錄">
+          <Field label="共同備註" htmlFor="sharedNotes" errors={fe?.sharedNotes} hint={`所有成員都看得到、都可以編輯；個人心得請寫在${kind === "attraction" ? "造訪" : "用餐"}紀錄`}>
             <Textarea id="sharedNotes" name="sharedNotes" maxLength={2000} rows={3} defaultValue={restaurant?.sharedNotes ?? ""} />
           </Field>
         </fieldset>
@@ -736,11 +803,12 @@ export function RestaurantForm({
           <h2 className="text-lg font-semibold">確認後儲存到這個空間</h2>
           <dl className="divide-y rounded-xl border bg-card text-sm">
             {[
-              ["餐廳名稱", name],
+              ["種類", kindLabel],
+              [`${kindLabel}名稱`, name],
               ["影片連結", sourceParsed ? `${SOURCE_KIND_LABEL[sourceParsed.kind]}・${sourceParsed.url}` : "未填寫"],
               ["地區", [city, district].filter(Boolean).join(" ") || "未填寫"],
               ["座標", lat && lng ? `${lat}, ${lng}` : "未填寫（之後可補）"],
-              ["收藏狀態", RESTAURANT_STATUS_META[status as keyof typeof RESTAURANT_STATUS_META]?.label],
+              ["收藏狀態", statusLabel(status as RestaurantStatus, kind)],
               ["標籤", tags.filter((t) => selectedTags.includes(t.id)).map((t) => t.name).join("、") || "無"],
             ].map(([k, v]) => (
               <div key={k} className="flex gap-4 px-4 py-3">

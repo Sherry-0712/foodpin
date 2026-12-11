@@ -57,7 +57,7 @@ function TabLink({
 
 /**
  * 手機版底部導覽列（md 以下顯示）
- * [首頁] [我的收藏] [＋新增] [美食地圖] [更多]
+ * [首頁] [我的收藏] [＋新增] [收藏地圖] [更多]
  */
 export function BottomNav({ workspaceId, canSignOut = true }: { workspaceId: string; canSignOut?: boolean }) {
   const pathname = usePathname();
@@ -78,7 +78,7 @@ export function BottomNav({ workspaceId, canSignOut = true }: { workspaceId: str
         <div className="flex flex-1 items-center justify-center">
           <Link
             href={routes.newRestaurant(workspaceId)}
-            aria-label="新增餐廳"
+            aria-label="新增收藏"
             className="-mt-6 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 ring-4 ring-background transition-transform active:scale-95"
           >
             <Plus className="size-7" strokeWidth={2.25} />

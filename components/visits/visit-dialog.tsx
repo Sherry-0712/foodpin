@@ -22,6 +22,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionState } from "@/lib/actions/types";
 import { createVisit, updateVisit } from "@/lib/actions/visits";
+import { PLACE_KIND_META, type PlaceKind } from "@/lib/constants/restaurant";
 import type { Visit } from "@/lib/data/visits";
 import { STORAGE_BUCKETS, storagePaths } from "@/lib/images/constants";
 import { MAX_VISIT_PHOTOS, todayInTaipei } from "@/lib/validation/visit";
@@ -36,6 +37,7 @@ export function VisitDialog({
   userId,
   visit,
   trigger,
+  kind = "restaurant",
 }: {
   workspaceId: string;
   restaurantId: string;
@@ -44,7 +46,9 @@ export function VisitDialog({
   /** 有值時為編輯模式 */
   visit?: Visit;
   trigger?: React.ReactNode;
+  kind?: PlaceKind;
 }) {
+  const { visitVerb, visitNoun } = PLACE_KIND_META[kind];
   const isEdit = Boolean(visit);
   const [open, setOpen] = useState(false);
   const [formKey, setFormKey] = useState(0);
@@ -68,13 +72,13 @@ export function VisitDialog({
         {trigger ?? (
           <Button>
             <NotebookPen />
-            我吃過了，寫紀錄
+            我{visitVerb}過了，寫紀錄
           </Button>
         )}
       </DialogTrigger>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>{isEdit ? "編輯用餐紀錄" : "新增用餐紀錄"}</DialogTitle>
+          <DialogTitle>{isEdit ? `編輯${visitNoun}紀錄` : `新增${visitNoun}紀錄`}</DialogTitle>
           <DialogDescription>
             {restaurantName}・紀錄只有你能修改，同空間的成員都看得到
           </DialogDescription>
@@ -86,7 +90,7 @@ export function VisitDialog({
           <FormMessage state={state?.ok ? null : state} />
 
           <div className="space-y-2">
-            <Label htmlFor="visitDate">用餐日期</Label>
+            <Label htmlFor="visitDate">{visitNoun}日期</Label>
             <Input
               id="visitDate"
               name="visitDate"

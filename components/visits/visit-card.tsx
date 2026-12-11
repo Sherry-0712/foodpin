@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { UserAvatar } from "@/components/layout/user-avatar";
+import { PLACE_KIND_META, type PlaceKind } from "@/lib/constants/restaurant";
 import type { Visit } from "@/lib/data/visits";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -21,6 +22,7 @@ export function VisitCard({
   restaurantName,
   restaurantHref,
   className,
+  kind = "restaurant",
 }: {
   visit: Visit;
   workspaceId: string;
@@ -29,6 +31,7 @@ export function VisitCard({
   /** 在「吃過紀錄」頁顯示餐廳名稱與連結 */
   restaurantHref?: string;
   className?: string;
+  kind?: PlaceKind;
 }) {
   const isMine = visit.userId === currentUserId;
   return (
@@ -41,7 +44,7 @@ export function VisitCard({
             {isMine ? <span className="ml-1 text-xs text-muted-foreground">（你）</span> : null}
             {restaurantHref ? (
               <>
-                <span className="text-muted-foreground"> 吃了 </span>
+                <span className="text-muted-foreground"> {PLACE_KIND_META[kind].visitVerb}了 </span>
                 <Link href={restaurantHref} className="font-medium text-primary hover:underline">
                   {restaurantName}
                 </Link>
@@ -62,6 +65,7 @@ export function VisitCard({
               restaurantName={restaurantName}
               userId={currentUserId}
               visit={visit}
+              kind={kind}
             />
             <DeleteVisitButton workspaceId={workspaceId} restaurantId={visit.restaurantId} visitId={visit.id} />
           </div>

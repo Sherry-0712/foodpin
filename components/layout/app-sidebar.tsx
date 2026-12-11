@@ -40,7 +40,7 @@ export function AppSidebar({
         <Button asChild className="w-full">
           <Link href={routes.newRestaurant(workspace.id)}>
             <Plus />
-            新增餐廳
+            新增收藏
           </Link>
         </Button>
       </div>

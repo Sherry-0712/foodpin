@@ -6,9 +6,17 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ChevronRight, Clapperboard, List, Map as MapIcon, MapPinOff, Navigation, Sparkles, X } from "lucide-react";
 
 import { CoverImage } from "@/components/common/cover-image";
+import { PlaceKindIcon } from "@/components/restaurants/place-kind-icon";
 import { StatusBadge } from "@/components/restaurants/status-badge";
 import { Button } from "@/components/ui/button";
-import { STATUS_MARKER_COLOR, type RestaurantStatus } from "@/lib/constants/restaurant";
+import {
+  PLACE_KIND_META,
+  RESTAURANT_STATUSES,
+  STATUS_MARKER_COLOR,
+  statusLabel,
+  type PlaceKind,
+  type RestaurantStatus,
+} from "@/lib/constants/restaurant";
 import type { MapMarkerData } from "@/lib/maps/types";
 import { cn } from "@/lib/utils";
 
@@ -17,6 +25,7 @@ import { RestaurantMap } from "./restaurant-map";
 /** 地圖頁使用的餐廳資料（由伺服器整理好，傳給瀏覽器） */
 export type MapRestaurant = {
   id: string;
+  kind: PlaceKind;
   name: string;
   lat: number | null;
   lng: number | null;
@@ -48,7 +57,7 @@ function PopupCard({ r, onClose }: { r: MapRestaurant; onClose?: () => void }) {
       <div className="space-y-2 p-3">
         <div className="flex items-start justify-between gap-2">
           <div className="text-[15px] font-semibold leading-snug">{r.name}</div>
-          <StatusBadge status={r.status} className="shrink-0" />
+          <StatusBadge status={r.status} kind={r.kind} className="shrink-0" />
         </div>
         <div className="text-xs text-muted-foreground">
           {[r.subtitle, r.budget].filter(Boolean).join("・") || "尚未填寫資訊"}
@@ -81,16 +90,68 @@ function PopupCard({ r, onClose }: { r: MapRestaurant; onClose?: () => void }) {
   );
 }
 
+/** 圖例：圖示＝種類、顏色＝收藏狀態 */
+function MapLegend({ kind }: { kind?: PlaceKind }) {
+  const [open, setOpen] = useState(false);
+  const kinds = kind ? [kind] : (Object.keys(PLACE_KIND_META) as PlaceKind[]);
+  return (
+    <div className="absolute bottom-3 left-3 z-[500] max-w-[calc(100%-1.5rem)]">
+      {open ? (
+        <div className="space-y-2 rounded-xl bg-card/95 p-3 text-xs shadow-md backdrop-blur">
+          <div className="flex items-center justify-between gap-4">
+            <span className="font-medium">圖例</span>
+            <button type="button" onClick={() => setOpen(false)} aria-label="收合圖例" className="text-muted-foreground">
+              <X className="size-3.5" />
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-x-3 gap-y-1">
+            {kinds.map((k) => (
+              <span key={k} className="inline-flex items-center gap-1">
+                <PlaceKindIcon kind={k} className="size-3.5" />
+                {PLACE_KIND_META[k].label}
+              </span>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-x-3 gap-y-1">
+            {RESTAURANT_STATUSES.map((s) => (
+              <span key={s} className="inline-flex items-center gap-1">
+                <span className="size-2.5 rounded-full" style={{ backgroundColor: STATUS_MARKER_COLOR[s] }} />
+                {kind ? statusLabel(s, kind) : [...new Set([statusLabel(s), statusLabel(s, "attraction")])].join("／")}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-full bg-card/95 px-3 py-1.5 text-xs font-medium shadow-md backdrop-blur"
+        >
+          {kinds.map((k) => (
+            <PlaceKindIcon key={k} kind={k} className="size-3.5" />
+          ))}
+          圖例
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function MapExplorer({
   restaurants,
   filterKey,
   unvisitedOnly,
+  kind,
 }: {
   restaurants: MapRestaurant[];
   /** 篩選條件（改變時重新縮放地圖） */
   filterKey: string;
   unvisitedOnly: boolean;
+  /** 目前分頁（只看餐廳／景點）；未指定＝全部 */
+  kind?: PlaceKind;
 }) {
+  const unit = kind === "restaurant" ? "間" : "個";
+  const noun = kind ? PLACE_KIND_META[kind].label : "收藏";
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -102,7 +163,14 @@ export function MapExplorer({
   const located = useMemo(() => restaurants.filter((r) => r.lat !== null && r.lng !== null), [restaurants]);
   const unlocated = useMemo(() => restaurants.filter((r) => r.lat === null || r.lng === null), [restaurants]);
   const markers: MapMarkerData[] = useMemo(
-    () => located.map((r) => ({ id: r.id, lat: r.lat!, lng: r.lng!, title: r.name, color: STATUS_MARKER_COLOR[r.status] })),
+    () => located.map((r) => ({
+        id: r.id,
+        lat: r.lat!,
+        lng: r.lng!,
+        title: r.name,
+        color: STATUS_MARKER_COLOR[r.status],
+        kind: r.kind,
+      })),
     [located],
   );
   const byId = useMemo(() => new Map(restaurants.map((r) => [r.id, r])), [restaurants]);
@@ -136,12 +204,12 @@ export function MapExplorer({
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between gap-2 border-b px-4 py-2.5 text-sm">
         <span className="text-muted-foreground">
-          地圖上 {located.length} 間{unlocated.length ? `・未設定位置 ${unlocated.length} 間` : ""}
+          地圖上 {located.length} {unit}{unlocated.length ? `・未設定位置 ${unlocated.length} ${unit}` : ""}
         </span>
       </div>
       <div className="flex-1 overflow-y-auto">
         {restaurants.length === 0 ? (
-          <p className="px-4 py-10 text-center text-sm text-muted-foreground">沒有符合條件的餐廳</p>
+          <p className="px-4 py-10 text-center text-sm text-muted-foreground">沒有符合條件的{noun}</p>
         ) : null}
         <ul className="divide-y">
           {located.map((r) => (
@@ -164,7 +232,13 @@ export function MapExplorer({
                   selectedId === r.id && "bg-sidebar-active",
                 )}
               >
-                <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: STATUS_MARKER_COLOR[r.status] }} />
+                <span
+                  className="flex size-6 shrink-0 items-center justify-center rounded-full text-white"
+                  style={{ backgroundColor: STATUS_MARKER_COLOR[r.status] }}
+                  title={`${PLACE_KIND_META[r.kind].label}・${statusLabel(r.status, r.kind)}`}
+                >
+                  <PlaceKindIcon kind={r.kind} className="size-3.5" strokeWidth={2.4} />
+                </span>
                 <CoverImage src={r.coverUrl} alt={r.name} className="size-12 shrink-0 rounded-lg" iconClassName="size-4" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{r.name}</span>
@@ -212,7 +286,7 @@ export function MapExplorer({
           disabled={pending}
         >
           <Sparkles />
-          只看還沒吃過
+          {kind === "restaurant" ? "只看還沒吃過" : "只看還沒去過"}
         </Button>
         <div className="ml-auto flex rounded-md border bg-card p-0.5 lg:hidden" role="group" aria-label="切換地圖或列表">
           <Button
@@ -253,17 +327,18 @@ export function MapExplorer({
             }}
             className="size-full"
           />
+          {markers.length ? <MapLegend kind={kind} /> : null}
           {markers.length === 0 ? (
             <div className="pointer-events-none absolute inset-x-0 top-4 z-[500] flex justify-center px-4">
               <p className="pointer-events-auto rounded-full bg-card px-4 py-2 text-sm shadow-md">
-                {restaurants.length ? "符合條件的餐廳都還沒設定位置" : "沒有符合條件的餐廳"}
+                {restaurants.length ? `符合條件的${noun}都還沒設定位置` : `沒有符合條件的${noun}`}
               </p>
             </div>
           ) : null}
         </div>
       </div>
 
-      {/* 螢幕閱讀器：目前選取的餐廳 */}
+      {/* 螢幕閱讀器：目前選取的收藏 */}
       <p className="sr-only" aria-live="polite">
         {selected ? `已選取 ${selected.name}` : ""}
       </p>

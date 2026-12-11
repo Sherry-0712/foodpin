@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { Clapperboard, Star, TrainFront, Wallet } from "lucide-react";
+import { Clapperboard, Clock, Star, TrainFront, Wallet } from "lucide-react";
 
 import { CoverImage } from "@/components/common/cover-image";
 import type { RestaurantListItem } from "@/lib/data/restaurants";
-import { formatBudget, formatRegion } from "@/lib/format";
+import { formatCost, formatRegion } from "@/lib/format";
 import { sourceLabel } from "@/lib/source-links";
 
+import { PlaceKindIcon } from "./place-kind-icon";
 import { StatusBadge } from "./status-badge";
 
 export function RestaurantCard({
@@ -17,13 +18,22 @@ export function RestaurantCard({
   href: string;
   coverUrl?: string | null;
 }) {
-  const budget = formatBudget(r.budgetMin, r.budgetMax);
+  const budget = formatCost(r.kind, r.budgetMin, r.budgetMax);
   const region = formatRegion(r.city, r.district);
   return (
     <article className="group relative overflow-hidden rounded-2xl border bg-card transition-shadow hover:shadow-md">
       <div className="relative aspect-[4/3] overflow-hidden">
         <CoverImage src={coverUrl} alt={r.name} className="size-full transition-transform duration-300 group-hover:scale-[1.02]" />
-        <StatusBadge status={r.status} className="absolute left-3 top-3 bg-card/90 backdrop-blur" />
+        <div className="absolute left-3 top-3 flex items-center gap-1.5">
+          <span
+            className="flex size-6 items-center justify-center rounded-full bg-card/90 text-foreground shadow-sm backdrop-blur"
+            title={r.kind === "attraction" ? "景點" : "餐廳"}
+          >
+            <PlaceKindIcon kind={r.kind} className="size-3.5" />
+            <span className="sr-only">{r.kind === "attraction" ? "景點" : "餐廳"}</span>
+          </span>
+          <StatusBadge status={r.status} kind={r.kind} className="bg-card/90 backdrop-blur" />
+        </div>
       </div>
       <div className="space-y-2 p-4">
         <div className="flex items-start justify-between gap-2">
@@ -45,6 +55,9 @@ export function RestaurantCard({
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
           {budget ? (
             <span className="inline-flex items-center gap-1"><Wallet className="size-3.5" />{budget}</span>
+          ) : null}
+          {r.kind === "attraction" && r.visitDuration ? (
+            <span className="inline-flex items-center gap-1"><Clock className="size-3.5" />{r.visitDuration}</span>
           ) : null}
           {r.nearestMrtStation ? (
             <span className="inline-flex items-center gap-1">

@@ -7,21 +7,27 @@ import { Crosshair, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { CircleMarker, MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 
+import type { PlaceKind } from "@/lib/constants/restaurant";
 import { mapConfig } from "@/lib/maps/config";
+import { kindIconSvg } from "@/lib/maps/kind-icons";
 import type { MapMarkerData, RestaurantMapProps } from "@/lib/maps/types";
 import { cn } from "@/lib/utils";
 
 const iconCache = new Map<string, L.DivIcon>();
 
-/** 以 CSS 畫的水滴形標記，不需要 Leaflet 預設的圖片檔 */
-function markerIcon(color: string, selected: boolean): L.DivIcon {
-  const key = `${color}-${selected}`;
+/**
+ * 以 CSS 畫的水滴形標記，不需要 Leaflet 預設的圖片檔。
+ * 顏色＝收藏狀態；內部圖示＝種類（刀叉＝餐廳、相機＝景點）。
+ */
+function markerIcon(color: string, selected: boolean, kind?: PlaceKind): L.DivIcon {
+  const key = `${color}-${selected}-${kind ?? "dot"}`;
   const cached = iconCache.get(key);
   if (cached) return cached;
-  const size = selected ? 40 : 30;
+  const size = selected ? 42 : 32;
+  const inner = kind ? kindIconSvg(kind) : '<span class="fp-marker-dot"></span>';
   const icon = L.divIcon({
     className: "fp-marker-wrapper",
-    html: `<span class="fp-marker${selected ? " is-selected" : ""}" style="--marker-color:${color}"><span class="fp-marker-dot"></span></span>`,
+    html: `<span class="fp-marker${selected ? " is-selected" : ""}" style="--marker-color:${color}">${inner}</span>`,
     iconSize: [size, size],
     iconAnchor: [size / 2, size],
     popupAnchor: [0, -size + 4],
@@ -162,7 +168,7 @@ export default function LeafletMap({
           <Marker
             key={m.id}
             position={[m.lat, m.lng]}
-            icon={markerIcon(m.color, m.id === selectedId)}
+            icon={markerIcon(m.color, m.id === selectedId, m.kind)}
             title={m.title}
             alt={m.title}
             zIndexOffset={m.id === selectedId ? 1000 : 0}

@@ -19,16 +19,18 @@ import {
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { deleteRestaurant, setRestaurantStatus } from "@/lib/actions/restaurants";
-import { RESTAURANT_STATUS_META, RESTAURANT_STATUSES, type RestaurantStatus } from "@/lib/constants/restaurant";
+import { RESTAURANT_STATUSES, statusLabel, type PlaceKind, type RestaurantStatus } from "@/lib/constants/restaurant";
 
 export function StatusSelect({
   workspaceId,
   restaurantId,
   status,
+  kind = "restaurant",
 }: {
   workspaceId: string;
   restaurantId: string;
   status: RestaurantStatus;
+  kind?: PlaceKind;
 }) {
   const [value, setValue] = useState<RestaurantStatus>(status);
   const [prev, setPrev] = useState(status);
@@ -49,7 +51,7 @@ export function StatusSelect({
         }}
       >
         {RESTAURANT_STATUSES.map((s) => (
-          <option key={s} value={s}>{RESTAURANT_STATUS_META[s].label}</option>
+          <option key={s} value={s}>{statusLabel(s, kind)}</option>
         ))}
       </NativeSelect>
     </ActionForm>

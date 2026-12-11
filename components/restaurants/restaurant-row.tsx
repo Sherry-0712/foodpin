@@ -3,9 +3,10 @@ import { Clapperboard, MapPinOff } from "lucide-react";
 
 import { CoverImage } from "@/components/common/cover-image";
 import type { RestaurantListItem } from "@/lib/data/restaurants";
-import { formatBudget, formatRegion } from "@/lib/format";
+import { formatCost, formatRegion } from "@/lib/format";
 import { sourceLabel } from "@/lib/source-links";
 
+import { PlaceKindIcon } from "./place-kind-icon";
 import { StatusBadge } from "./status-badge";
 
 /** 列表檢視的一列 */
@@ -23,7 +24,8 @@ export function RestaurantRow({
   const details = [
     formatRegion(r.city, r.district),
     r.cuisineType,
-    formatBudget(r.budgetMin, r.budgetMax),
+    formatCost(r.kind, r.budgetMin, r.budgetMax),
+    r.kind === "attraction" ? r.visitDuration : null,
     r.averageRating !== null ? `★ ${r.averageRating.toFixed(1)}` : null,
     r.nearestMrtStation ? `捷運${r.nearestMrtStation}` : null,
   ].filter(Boolean);
@@ -32,10 +34,12 @@ export function RestaurantRow({
       <CoverImage src={coverUrl} alt={r.name} className="size-14 shrink-0 rounded-lg sm:size-16" iconClassName="size-5" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
+          <PlaceKindIcon kind={r.kind} className="size-3.5 shrink-0 text-muted-foreground" />
+          <span className="sr-only">{r.kind === "attraction" ? "景點" : "餐廳"}</span>
           <Link href={href} className="truncate font-medium after:absolute after:inset-0 focus-visible:outline-none">
             {r.name}
           </Link>
-          <StatusBadge status={r.status} className="shrink-0" />
+          <StatusBadge status={r.status} kind={r.kind} className="shrink-0" />
         </div>
         <p className="truncate text-sm text-muted-foreground">{details.join("・") || "尚未填寫資訊"}</p>
         <p className="truncate text-xs text-muted-foreground">

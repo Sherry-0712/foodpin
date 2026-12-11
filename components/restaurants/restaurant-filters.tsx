@@ -17,7 +17,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { MAIN_CITIES, OTHER_CITIES_GROUP } from "@/lib/constants/regions";
-import { RESTAURANT_STATUS_META, RESTAURANT_STATUSES } from "@/lib/constants/restaurant";
+import { PLACE_KIND_META, RESTAURANT_STATUSES, statusLabel } from "@/lib/constants/restaurant";
 import type { FilterOptions, TagRef } from "@/lib/data/restaurants";
 import {
   activeFilterCount,
@@ -82,6 +82,9 @@ export function RestaurantFilters({
   useEffect(() => () => { if (debounce.current) clearTimeout(debounce.current); }, []);
 
   const count = activeFilterCount(filters);
+  const kind = filters.kind;
+  const typeLabel = kind ? PLACE_KIND_META[kind].typeLabel : "類型";
+  const typeOptions = kind ? options.cuisinesByKind[kind] : options.cuisines;
   const cityChoices = [
     ...MAIN_CITIES.filter((c) => options.cities.includes(c)),
     ...(options.cities.some((c) => !(MAIN_CITIES as readonly string[]).includes(c)) ? [OTHER_CITIES_GROUP] : []),
@@ -96,7 +99,7 @@ export function RestaurantFilters({
   if (filters.cuisine) chips.push({ key: "cuisine", label: filters.cuisine });
   if (filters.mrt) chips.push({ key: "mrt", label: `捷運${filters.mrt}` });
   if (filters.budget) chips.push({ key: "budget", label: BUDGET_OPTIONS[filters.budget] });
-  if (filters.status) chips.push({ key: "status", label: RESTAURANT_STATUS_META[filters.status].label });
+  if (filters.status) chips.push({ key: "status", label: statusLabel(filters.status, kind) });
   if (filters.visited) chips.push({ key: "visited", label: VISITED_OPTIONS[filters.visited] });
   if (filters.tag) chips.push({ key: "tag", label: `#${tags.find((t) => t.id === filters.tag)?.name ?? "標籤"}` });
   if (filters.creator) chips.push({ key: "creator", label: `${members.find((m) => m.userId === filters.creator)?.displayName ?? "成員"} 收藏` });
@@ -111,7 +114,7 @@ export function RestaurantFilters({
             value={q}
             onChange={(e) => onSearch(e.target.value)}
             placeholder="搜尋名稱、地址、捷運站、類型…"
-            aria-label="搜尋餐廳"
+            aria-label="搜尋收藏"
             className="pl-9"
             maxLength={50}
           />
@@ -132,8 +135,8 @@ export function RestaurantFilters({
           </SheetTrigger>
           <SheetContent side="bottom" className="md:inset-x-auto md:right-6 md:bottom-6 md:w-[26rem] md:rounded-2xl md:border">
             <SheetHeader className="pb-0">
-              <SheetTitle>篩選餐廳</SheetTitle>
-              <SheetDescription>條件會同步套用在列表與美食地圖。</SheetDescription>
+              <SheetTitle>篩選收藏</SheetTitle>
+              <SheetDescription>條件會同步套用在列表與地圖。</SheetDescription>
             </SheetHeader>
             <div className="grid max-h-[60dvh] grid-cols-2 gap-3 overflow-y-auto px-4 pb-2">
               <FilterSelect label="縣市" value={filters.city} onChange={(v) => update({ city: v, district: undefined })}
@@ -141,16 +144,16 @@ export function RestaurantFilters({
               <FilterSelect label="行政區" value={filters.district} onChange={(v) => update({ district: v })}
                 options={districtChoices.map((d) => [d, d])} disabled={!districtChoices.length}
                 placeholder={filters.city ? "全部" : "請先選縣市"} />
-              <FilterSelect label="餐廳類型" value={filters.cuisine} onChange={(v) => update({ cuisine: v })}
-                options={options.cuisines.map((c) => [c, c])} />
-              <FilterSelect label="預算" value={filters.budget} onChange={(v) => update({ budget: v })}
+              <FilterSelect label={typeLabel} value={filters.cuisine} onChange={(v) => update({ cuisine: v })}
+                options={typeOptions.map((c) => [c, c])} />
+              <FilterSelect label={kind === "attraction" ? "門票／費用" : kind === "restaurant" ? "預算" : "預算／費用"} value={filters.budget} onChange={(v) => update({ budget: v })}
                 options={Object.entries(BUDGET_OPTIONS)} />
               <FilterSelect label="捷運站" value={filters.mrt} onChange={(v) => update({ mrt: v })}
                 options={options.mrtStations.map((s) => [s, s])} />
               <FilterSelect label="造訪" value={filters.visited} onChange={(v) => update({ visited: v, status: undefined })}
                 options={Object.entries(VISITED_OPTIONS)} />
               <FilterSelect label="收藏狀態" value={filters.status} onChange={(v) => update({ status: v, visited: undefined })}
-                options={RESTAURANT_STATUSES.map((s) => [s, RESTAURANT_STATUS_META[s].label])} />
+                options={RESTAURANT_STATUSES.map((s) => [s, kind ? statusLabel(s, kind) : [...new Set([statusLabel(s), statusLabel(s, "attraction")])].join("／")])} />
               <FilterSelect label="標籤" value={filters.tag} onChange={(v) => update({ tag: v })}
                 options={tags.map((t) => [t.id, t.name])} />
               <FilterSelect label="新增者" value={filters.creator} onChange={(v) => update({ creator: v })}
