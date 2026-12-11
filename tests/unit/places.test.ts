@@ -124,3 +124,45 @@ describe("linesForStation", () => {
     expect(linesForStation([], station)).toBeNull();
   });
 });
+
+import {
+  addressQueryVariants,
+  cleanTaiwanAddress,
+  parseTaiwanAddress,
+  placeTextFromGoogleMapsUrl,
+} from "@/lib/places/parse";
+
+describe("placeTextFromGoogleMapsUrl（手機分享連結展開後）", () => {
+  it.each([
+    [
+      "https://maps.google.com/?q=%E9%9D%92%E6%B2%90+(%E4%B8%AD%E5%B1%B1%E5%BA%97),+104%E5%8F%B0%E7%81%A3%E5%8F%B0%E5%8C%97%E5%B8%82%E4%B8%AD%E5%B1%B1%E5%8D%80%E5%8D%97%E4%BA%AC%E8%A5%BF%E8%B7%AF12%E5%B7%B713%E5%BC%847%E8%99%9F&ftid=0x3442a9:0xffce&entry=gps",
+      { name: "青沐 (中山店)", address: "台北市中山區南京西路12巷13弄7號" },
+    ],
+    ["https://maps.google.com/?q=臺北市大安區忠孝東路四段100號&entry=gps", { name: null, address: "台北市大安區忠孝東路四段100號" }],
+    ["https://maps.google.com/?q=鼎泰豐&entry=gps", { name: "鼎泰豐", address: null }],
+    ["https://www.google.com/maps/place/%E9%BC%8E%E6%B3%B0%E8%B1%90/data=!4m2!3m1!1s0x0:0x0", { name: "鼎泰豐", address: null }],
+    ["https://maps.google.com/?q=25.03,121.54", { name: null, address: null }],
+  ])("%s", (url, expected) => {
+    expect(placeTextFromGoogleMapsUrl(url)).toEqual(expected);
+  });
+});
+
+describe("台灣地址整理", () => {
+  it("cleanTaiwanAddress", () => {
+    expect(cleanTaiwanAddress("104台灣台北市中山區南京西路 12 巷")).toBe("台北市中山區南京西路12巷");
+    expect(cleanTaiwanAddress("台灣 臺中市西區")).toBe("台中市西區");
+  });
+  it("parseTaiwanAddress", () => {
+    expect(parseTaiwanAddress("台北市中山區南京西路12巷")).toEqual({ city: "台北市", district: "中山區" });
+    expect(parseTaiwanAddress("新北市板橋區文化路一段7號")).toEqual({ city: "新北市", district: "板橋區" });
+    expect(parseTaiwanAddress("宜蘭縣羅東鎮中正路")).toEqual({ city: "宜蘭縣", district: "羅東鎮" });
+    expect(parseTaiwanAddress("南京西路12巷")).toEqual({ city: null, district: null });
+  });
+  it("addressQueryVariants", () => {
+    expect(addressQueryVariants("台北市中山區南京西路12巷13弄7號2樓")).toEqual([
+      "台北市中山區南京西路12巷13弄7號2樓",
+      "台北市中山區南京西路12巷13弄7號",
+      "台北市中山區南京西路12巷13弄",
+    ]);
+  });
+});

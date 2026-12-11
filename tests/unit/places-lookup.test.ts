@@ -70,3 +70,38 @@ describe("findNearestStation", () => {
     expect(await findNearestStation(23.5, 121)).toEqual({ ok: true, data: null });
   });
 });
+
+import { geocodeAddress } from "@/lib/places/lookup";
+
+describe("geocodeAddress", () => {
+  it("完整地址找得到", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json([{ lat: "25.0511", lon: "121.5201" }])));
+    expect(await geocodeAddress(["台北市中山區南京西路12巷13弄7號"])).toEqual({
+      ok: true,
+      data: { lat: 25.0511, lng: 121.5201, precision: "exact" },
+    });
+  });
+  it("找不到時改用較簡略的地址", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json([]))
+      .mockResolvedValueOnce(json([{ lat: "25.05", lon: "121.52" }]));
+    vi.stubGlobal("fetch", fetchMock);
+    const p = geocodeAddress(["A路7號", "A路"]);
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(await p).toEqual({ ok: true, data: { lat: 25.05, lng: 121.52, precision: "street" } });
+    const second = new URL(String(fetchMock.mock.calls[1][0]));
+    expect(second.searchParams.get("q")).toBe("A路");
+    expect(second.searchParams.get("countrycodes")).toBe("tw");
+    vi.useRealTimers();
+  });
+  it("全部找不到", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => json([])));
+    const p = geocodeAddress(["X", "Y"]);
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(await p).toEqual({ ok: true, data: null });
+    vi.useRealTimers();
+  });
+});
