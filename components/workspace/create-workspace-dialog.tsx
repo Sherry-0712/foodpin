@@ -43,7 +43,7 @@ export function CreateWorkspaceDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>建立收藏空間</DialogTitle>
-          <DialogDescription>例如「大學朋友美食團」「情侶約會餐廳」。建立後可以邀請朋友加入。</DialogDescription>
+          <DialogDescription>例如「大學朋友美食團」「情侶約會清單」。建立後可以邀請朋友加入。</DialogDescription>
         </DialogHeader>
         <form action={action} className="space-y-4">
           <FormMessage state={state} />

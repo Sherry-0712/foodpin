@@ -23,7 +23,7 @@ export function RestaurantCard({
   return (
     <article className="group relative overflow-hidden rounded-2xl border bg-card transition-shadow hover:shadow-md">
       <div className="relative aspect-[4/3] overflow-hidden">
-        <CoverImage src={coverUrl} alt={r.name} className="size-full transition-transform duration-300 group-hover:scale-[1.02]" />
+        <CoverImage src={coverUrl} alt={r.name} kind={r.kind} className="size-full transition-transform duration-300 group-hover:scale-[1.02]" />
         <div className="absolute left-3 top-3 flex items-center gap-1.5">
           <span
             className="flex size-6 items-center justify-center rounded-full bg-card/90 text-foreground shadow-sm backdrop-blur"

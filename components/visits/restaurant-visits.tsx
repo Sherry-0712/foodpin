@@ -1,5 +1,6 @@
 import { CalendarCheck } from "lucide-react";
 
+import { EMPTY_ILLUSTRATIONS } from "@/components/common/empty-state";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PLACE_KIND_META, type PlaceKind } from "@/lib/constants/restaurant";
 import type { Visit } from "@/lib/data/visits";
@@ -63,9 +64,11 @@ export function RestaurantVisits({
         ) : null}
 
         {visits.length === 0 ? (
-          <p className="rounded-xl border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
+          <div className="flex flex-col items-center rounded-xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={EMPTY_ILLUSTRATIONS.visits} alt="" aria-hidden width={480} height={480} className="mb-2 size-28 mix-blend-multiply" />
             還沒有人留下紀錄。{visitVerb}過之後，記下日期、評分和心得吧！
-          </p>
+          </div>
         ) : (
           <ul className="space-y-3">
             {visits.map((v) => (

@@ -53,7 +53,7 @@ function PopupCard({ r, onClose }: { r: MapRestaurant; onClose?: () => void }) {
           <X className="size-4" />
         </button>
       ) : null}
-      <CoverImage src={r.coverUrl} alt={r.name} className="aspect-[16/9] w-full" iconClassName="size-6" />
+      <CoverImage src={r.coverUrl} alt={r.name} kind={r.kind} className="aspect-[16/9] w-full" iconClassName="size-6" />
       <div className="space-y-2 p-3">
         <div className="flex items-start justify-between gap-2">
           <div className="text-[15px] font-semibold leading-snug">{r.name}</div>
@@ -239,7 +239,7 @@ export function MapExplorer({
                 >
                   <PlaceKindIcon kind={r.kind} className="size-3.5" strokeWidth={2.4} />
                 </span>
-                <CoverImage src={r.coverUrl} alt={r.name} className="size-12 shrink-0 rounded-lg" iconClassName="size-4" />
+                <CoverImage src={r.coverUrl} alt={r.name} kind={r.kind} className="size-12 shrink-0 rounded-lg" iconClassName="size-4" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{r.name}</span>
                   <span className="block truncate text-xs text-muted-foreground">

@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { MapPin } from "lucide-react";
 
+import { BRAND } from "@/lib/constants/brand";
 import { cn } from "@/lib/utils";
 
 export function Logo({ href = "/", className }: { href?: string; className?: string }) {
@@ -9,10 +9,12 @@ export function Logo({ href = "/", className }: { href?: string; className?: str
       href={href}
       className={cn("inline-flex items-center gap-2 font-semibold tracking-tight", className)}
     >
-      <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-        <MapPin className="size-4" strokeWidth={2.5} />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/images/logo-mark.webp" alt="" aria-hidden width={32} height={32} className="size-8 rounded-lg" />
+      <span className="flex items-baseline gap-1.5">
+        <span className="text-lg">{BRAND.name}</span>
+        <span className="text-xs font-medium text-muted-foreground">{BRAND.englishName}</span>
       </span>
-      <span className="text-lg">FoodPin</span>
     </Link>
   );
 }

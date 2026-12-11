@@ -28,7 +28,7 @@ export function WorkspaceCard({ workspace, coverUrl }: { workspace: WorkspaceSum
     >
       <div
         className={`flex h-28 items-end bg-gradient-to-br bg-cover bg-center p-4 ${toneOf(workspace.id)}`}
-        style={coverUrl ? { backgroundImage: `url("${coverUrl}")` } : undefined}
+        style={{ backgroundImage: `url("${coverUrl || "/images/cover-workspace.webp"}")` }}
       >
         <span className="flex size-12 items-center justify-center rounded-xl bg-card/90 text-xl font-semibold text-foreground shadow-xs">
           {workspace.name.charAt(0)}
@@ -49,7 +49,7 @@ export function WorkspaceCard({ workspace, coverUrl }: { workspace: WorkspaceSum
           </span>
           <span className="inline-flex items-center gap-1.5">
             <Heart className="size-4" />
-            {workspace.restaurantCount} 間餐廳
+            {workspace.restaurantCount} 個收藏
           </span>
         </div>
       </div>

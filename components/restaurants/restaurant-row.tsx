@@ -31,7 +31,7 @@ export function RestaurantRow({
   ].filter(Boolean);
   return (
     <Tag className="relative flex items-center gap-3 px-3 py-3 transition-colors hover:bg-accent/40 sm:px-4">
-      <CoverImage src={coverUrl} alt={r.name} className="size-14 shrink-0 rounded-lg sm:size-16" iconClassName="size-5" />
+      <CoverImage src={coverUrl} alt={r.name} kind={r.kind} className="size-14 shrink-0 rounded-lg sm:size-16" iconClassName="size-5" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <PlaceKindIcon kind={r.kind} className="size-3.5 shrink-0 text-muted-foreground" />
